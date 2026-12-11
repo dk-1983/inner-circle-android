@@ -1,4 +1,21 @@
 <resources>
     <string name="app_name">Inner Circle</string>
     <string name="client_version">Android client · %1$s</string>
+    <string name="server">Server address</string>
+    <string name="login">Username</string>
+    <string name="password">Password</string>
+    <string name="sign_in">Sign in</string>
+    <string name="sign_out">Sign out</string>
+    <string name="title">Sign in to Inner Circle</string>
+    <string name="connected">Signed in</string>
+    <string name="busy">Connecting…</string>
+    <string name="address_error">Enter the HTTPS address of your Inner server.</string>
+    <string name="required">Fill in this field.</string>
+    <string name="invalid">Incorrect username or password.</string>
+    <string name="origin_error">Use the public address configured on your Inner server.</string>
+    <string name="rate">Too many attempts. Try again later.</string>
+    <string name="format_error">Check the username and password format.</string>
+    <string name="network">Could not connect securely. Check the address, network and server certificate.</string>
+    <string name="failed">Unexpected server response. Check that the address belongs to an Inner server.</string>
+    <string name="expired">Your session expired. Sign in again.</string>
 </resources>

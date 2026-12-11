@@ -1,0 +1,78 @@
+package store.v4rs.innercircle
+
+import org.json.JSONObject
+import java.io.IOException
+import java.net.HttpURLConnection
+import java.net.URI
+import java.net.URL
+import java.time.Instant
+import java.util.Locale
+
+internal class HttpFailure(val status: Int) : IOException()
+internal class Session(val origin: String, val login: String, val token: String, val expires: Instant)
+
+internal fun serverOrigin(input: String): String {
+    val address = input.trim()
+    val uri = URI(if ("://" in address) address else "https://$address")
+    require(uri.scheme.equals("https", true) && uri.host != null &&
+        uri.rawUserInfo == null && uri.rawQuery == null && uri.rawFragment == null &&
+        uri.rawPath in listOf("", "/") && !uri.rawAuthority.endsWith(":") &&
+        (uri.port == -1 || uri.port in 1..65535))
+    val port = if (uri.port == 443) -1 else uri.port
+    return URI("https", null, uri.host.lowercase(Locale.ROOT), port, null, null, null).toASCIIString()
+}
+
+internal class InnerServer(
+    private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }
+) {
+    private fun connection(origin: String, path: String, method: String) =
+        open(URL(origin + path)).apply {
+            requestMethod = method
+            instanceFollowRedirects = false
+            connectTimeout = 10000
+            readTimeout = 15000
+            useCaches = false
+            setRequestProperty("Accept", "application/json")
+            setRequestProperty("Origin", origin)
+        }
+
+    fun signIn(address: String, login: String, password: String): Session {
+        val origin = serverOrigin(address)
+        val http = connection(origin, "/api/v1/users/sign-in", "POST")
+        try {
+            http.doOutput = true
+            http.setRequestProperty("Content-Type", "application/json")
+            val body = JSONObject().put("login", login).put("password", password).toString().toByteArray()
+            http.setFixedLengthStreamingMode(body.size)
+            http.outputStream.use { it.write(body) }
+            if (http.responseCode != 201) throw HttpFailure(http.responseCode)
+            val bytes = ByteArray(4097)
+            var size = 0
+            http.inputStream.use { stream ->
+                while (size < bytes.size) {
+                    val read = stream.read(bytes, size, bytes.size - size)
+                    if (read == -1) break
+                    size += read
+                }
+            }
+            require(size < bytes.size)
+            val json = JSONObject(String(bytes, 0, size, Charsets.UTF_8))
+            val token = json.getString("token")
+            val expires = Instant.parse(json.getString("expiresAt"))
+            require(token.matches(Regex("[0-9a-f]{64}")) && expires.isAfter(Instant.now()))
+            return Session(origin, login, token, expires)
+        } finally {
+            http.disconnect()
+        }
+    }
+
+    fun signOut(session: Session) {
+        val http = connection(session.origin, "/api/v1/session", "DELETE")
+        try {
+            http.setRequestProperty("Authorization", "Bearer " + session.token)
+            if (http.responseCode !in listOf(204, 401)) throw HttpFailure(http.responseCode)
+        } finally {
+            http.disconnect()
+        }
+    }
+}

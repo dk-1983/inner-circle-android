@@ -1,3 +1,20 @@
 <resources>
     <string name="client_version">Версия Android-клиента · %1$s</string>
+    <string name="server">Адрес сервера</string>
+    <string name="login">Логин</string>
+    <string name="password">Пароль</string>
+    <string name="sign_in">Войти</string>
+    <string name="sign_out">Выйти</string>
+    <string name="title">Вход в Inner Circle</string>
+    <string name="connected">Вы вошли</string>
+    <string name="busy">Подключение…</string>
+    <string name="address_error">Введите HTTPS-адрес вашего сервера Inner.</string>
+    <string name="required">Заполните это поле.</string>
+    <string name="invalid">Неверный логин или пароль.</string>
+    <string name="origin_error">Введите публичный адрес, указанный в настройках вашего сервера Inner.</string>
+    <string name="rate">Слишком много попыток. Попробуйте позже.</string>
+    <string name="format_error">Проверьте формат логина и пароля.</string>
+    <string name="network">Не удалось установить защищённое соединение. Проверьте адрес, сеть и сертификат сервера.</string>
+    <string name="failed">Неожиданный ответ сервера. Проверьте, что по этому адресу работает Inner.</string>
+    <string name="expired">Сессия истекла. Войдите снова.</string>
 </resources>

@@ -16,4 +16,4 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - run: ./gradlew --no-daemon assembleDebug
+      - run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
