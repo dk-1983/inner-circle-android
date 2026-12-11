@@ -7,6 +7,11 @@ android {
     namespace = "store.v4rs.innercircle"
     compileSdk = 35
 
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_17
+        targetCompatibility = JavaVersion.VERSION_17
+    }
+
     defaultConfig {
         applicationId = "store.v4rs.innercircle"
         minSdk = 26
@@ -16,3 +21,4 @@ android {
     }
     buildFeatures { buildConfig = true }
 }
+kotlin { jvmToolchain(17) }
