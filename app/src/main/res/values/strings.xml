@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">Inner Circle</string>
+    <string name="client_version">Android client · %1$s</string>
+</resources>

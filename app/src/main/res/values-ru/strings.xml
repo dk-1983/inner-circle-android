@@ -1,0 +1,3 @@
+<resources>
+    <string name="client_version">Версия Android-клиента · %1$s</string>
+</resources>
