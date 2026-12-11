@@ -1,3 +1,5 @@
+<p align="center"><img src="pictures/inner-circle-android.png" alt="Inner Circle for Android by 4vrs — chat and calls on your own server" width="100%"></p>
+
 # Inner Circle for Android
 
 Android client for Inner Circle, a self-hosted messenger with encrypted chats and voice and video calls.
