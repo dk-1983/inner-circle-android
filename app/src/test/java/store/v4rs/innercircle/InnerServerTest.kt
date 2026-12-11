@@ -54,6 +54,29 @@ class InnerServerTest {
         assertEquals("Bearer $token", logout.getRequestProperty("Authorization"))
     }
 
+    @Test fun listsOnlyTheCurrentSessionAcrossPages() {
+        val token = "b".repeat(64)
+        val current = Session("https://inner.example", "friend", token, java.time.Instant.MAX)
+        val calls = mutableListOf<Response>()
+        val api = InnerServer { url ->
+            val ids = if (url.query == null) 1..100 else 100..101
+            Response(url, 200, ids.joinToString(",", "[", "]") { """{"id":"$it","peer":"user$it"}""" })
+                .also { calls.add(it) }
+        }
+        val chats = api.list(current, R.string.chats)
+        assertEquals(101, chats.size)
+        assertEquals("user101", chats.last().getString("peer"))
+        assertEquals(listOf(null, "offset=100"), calls.map { it.url.query })
+        calls.forEach {
+            assertEquals("/api/v1/chats", it.url.path)
+            assertEquals("Bearer $token", it.getRequestProperty("Authorization"))
+        }
+        val refused = InnerServer { Response(it, 401, "") }
+        assertEquals(401, assertThrows(HttpFailure::class.java) {
+            refused.list(current, R.string.chats)
+        }.status)
+    }
+
     @Test fun rejectsErrorsRedirectsAndInvalidSuccess() {
         for (code in listOf(401, 403, 429, 302)) {
             val api = InnerServer { Response(it, code, "") }

@@ -24,6 +24,52 @@ private class LoginState {
     var changed: (() -> Unit)? = null
     val handler = Handler(Looper.getMainLooper())
 
+    var section = R.string.chats
+    var rows = emptyList<org.json.JSONObject>()
+    var loaded = false
+    var fetching = false
+    var generation = 0
+
+    fun navigate(target: Int) {
+        generation++
+        section = target
+        rows = emptyList()
+        loaded = false
+        fetching = false
+        message = 0
+    }
+
+    fun load(api: InnerServer, current: Session) {
+        val target = section
+        val ticket = ++generation
+        fetching = true
+        loaded = true
+        message = 0
+        thread {
+            var result = emptyList<org.json.JSONObject>()
+            val error = try {
+                result = api.list(current, target)
+                0
+            } catch (e: HttpFailure) {
+                if (e.status == 401) R.string.expired else R.string.failed
+            } catch (_: IOException) {
+                R.string.network
+            } catch (_: Exception) {
+                R.string.failed
+            }
+            handler.post {
+                if (generation != ticket || session !== current) return@post
+                fetching = false
+                if (error == R.string.expired) {
+                    session = null
+                    navigate(R.string.chats)
+                } else if (error == 0) rows = result
+                message = error
+                changed?.invoke()
+            }
+        }
+    }
+
     fun request(action: () -> Session?) {
         if (busy) return
         busy = true
@@ -48,7 +94,10 @@ private class LoginState {
                 R.string.failed
             }
             handler.post {
-                if (error == 0) session = result
+                if (error == 0) {
+                    session = result
+                    navigate(R.string.chats)
+                }
                 busy = false
                 message = error
                 changed?.invoke()
@@ -61,14 +110,57 @@ class MainActivity : Activity() {
     private lateinit var state: LoginState
     private val api = InnerServer()
     private val deadline = Runnable { render() }
+    private var conversation: ConversationView? = null
+    private fun openConversation(current: Session, id: String?) {
+        val screen = ConversationView(this, current, id,
+            getSharedPreferences("interface", MODE_PRIVATE).getString("language", "") ?: "")
+        conversation = screen
+        setContentView(screen)
+    }
+
+    private fun closeConversation() {
+        val screen = conversation ?: return
+        conversation = null
+        (screen.parent as? android.view.ViewGroup)?.removeView(screen)
+        screen.stopLoading()
+        screen.destroy()
+    }
+
     private lateinit var column: LinearLayout
     private lateinit var address: EditText
     private lateinit var login: EditText
+
+    override fun attachBaseContext(base: android.content.Context) {
+        val lang = base.getSharedPreferences("interface", MODE_PRIVATE).getString("language", "")
+        if (lang.isNullOrEmpty()) super.attachBaseContext(base) else {
+            val config = android.content.res.Configuration(base.resources.configuration)
+            config.setLocale(java.util.Locale.forLanguageTag(lang))
+            super.attachBaseContext(base.createConfigurationContext(config))
+        }
+    }
+
+    private fun language() {
+        val prefs = getSharedPreferences("interface", MODE_PRIVATE)
+        val tags = listOf("", "en", "ru")
+        android.app.AlertDialog.Builder(this).setTitle(R.string.language)
+            .setSingleChoiceItems(arrayOf(getString(R.string.auto_language), "Eng", "Ru"),
+                tags.indexOf(prefs.getString("language", ""))) { dialog, index ->
+                prefs.edit().putString("language", tags[index]).apply()
+                dialog.dismiss()
+                recreate()
+            }.show()
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         state = lastNonConfigurationInstance as? LoginState ?: LoginState().apply {
             address = getPreferences(MODE_PRIVATE).getString("server", "") ?: ""
+        }
+        findViewById<View>(android.R.id.content).setOnApplyWindowInsetsListener { view, insets ->
+            @Suppress("DEPRECATION")
+            view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
+                insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+            insets
         }
         state.changed = ::render
         render()
@@ -89,6 +181,7 @@ class MainActivity : Activity() {
     }
 
     override fun onDestroy() {
+        closeConversation()
         state.changed = null
         state.handler.removeCallbacks(deadline)
         super.onDestroy()
@@ -115,6 +208,146 @@ class MainActivity : Activity() {
         }
     }
 
+    private fun action(title: Int, click: () -> Unit) {
+        column.addView(Button(this).apply {
+            setText(title)
+            isAllCaps = false
+            isEnabled = !state.busy
+            setOnClickListener { click() }
+        })
+    }
+
+    private fun navigate(section: Int) {
+        state.navigate(section)
+        render()
+    }
+
+    @Deprecated("Framework Activity back navigation")
+    override fun onBackPressed() {
+        if (conversation != null) {
+            closeConversation()
+            navigate(R.string.chats)
+        } else if (state.session != null && state.section != R.string.chats) navigate(R.string.chats)
+        else super.onBackPressed()
+    }
+
+    private fun menu(current: Session) {
+        val options = listOf(R.string.profile, R.string.calls, R.string.settings, R.string.devices, R.string.about, R.string.sign_out)
+        val icons = listOf(R.drawable.ic_profile, R.drawable.ic_calls, R.drawable.ic_settings, R.drawable.ic_devices, R.drawable.ic_about, R.drawable.ic_logout)
+        val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val dialog = android.app.AlertDialog.Builder(this).setTitle(R.string.menu).setView(panel).create()
+        options.forEachIndexed { index, item ->
+            panel.addView(Button(this, null, android.R.attr.borderlessButtonStyle).apply {
+                setText(item)
+                isAllCaps = false
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setPadding(dp(20), 0, dp(20), 0)
+                compoundDrawablePadding = dp(18)
+                setCompoundDrawablesRelativeWithIntrinsicBounds(icons[index], 0, 0, 0)
+                setOnClickListener {
+                    dialog.dismiss()
+                    if (item == R.string.sign_out) state.request { api.signOut(current); null }
+                    else navigate(item)
+                }
+            })
+        }
+        dialog.show()
+        dialog.window?.apply {
+            setGravity(Gravity.START)
+            setLayout(minOf(resources.displayMetrics.widthPixels, dp(320)), android.view.ViewGroup.LayoutParams.MATCH_PARENT)
+        }
+    }
+
+    private fun renderSection(current: Session) {
+        column.gravity = Gravity.TOP
+        column.setBackgroundColor(0xff191a21.toInt())
+        val header = LinearLayout(this).apply { gravity = Gravity.CENTER_VERTICAL }
+        column.addView(header)
+        header.addView(ImageButton(this).apply {
+            setImageResource(R.drawable.ic_menu)
+            contentDescription = getString(R.string.menu)
+            setBackgroundColor(0)
+            isEnabled = !state.busy
+            setOnClickListener { menu(current) }
+        }, dp(48), dp(48))
+        header.addView(TextView(this).apply {
+            setText(state.section)
+            textSize = 24f
+            setTextColor(0xffc4c6ff.toInt())
+        })
+        if (state.section != R.string.chats) action(R.string.chats) { navigate(R.string.chats) }
+        when (state.section) {
+            R.string.settings -> action(R.string.language) { language() }
+            R.string.about -> {
+                label(getString(R.string.app_name), 20f)
+                label(getString(R.string.client_version, BuildConfig.VERSION_NAME), 16f)
+                label(current.origin, 16f)
+            }
+            else -> {
+                if (state.section == R.string.chats) action(R.string.open_messenger) { openConversation(current, null) }
+                if (!state.loaded) state.load(api, current)
+                if (state.fetching) label(getString(R.string.loading), 16f)
+                else {
+                    action(R.string.refresh) { state.load(api, current); render() }
+                    if (state.rows.isEmpty() && state.message == 0) {
+                        val empty = when (state.section) {
+                            R.string.calls -> R.string.empty_calls
+                            R.string.devices -> R.string.empty_devices
+                            else -> R.string.empty_chats
+                        }
+                        label(getString(empty), 16f)
+                    }
+                }
+                for (row in state.rows) {
+                    val peer = row.optString("peer")
+                    val name = row.optString("name").ifBlank { peer }
+                    val title = if (state.section == R.string.calls) peer else name
+                    val subtitle = when (state.section) {
+                        R.string.profile -> "@" + row.getString("login")
+                        R.string.devices -> if (row.optBoolean("current")) getString(R.string.current_device) else ""
+                        R.string.calls -> {
+                            val direction = if (row.getBoolean("outgoing")) R.string.outgoing else R.string.incoming
+                            val status = when (row.optString("status")) {
+                                "answered" -> R.string.answered
+                                "ringing" -> R.string.ringing
+                                else -> R.string.missed
+                            }
+                            getString(direction) + " · " + getString(status)
+                        }
+                        else -> "@$peer"
+                    }
+                    val line = LinearLayout(this).apply {
+                        gravity = Gravity.CENTER_VERTICAL
+                        setPadding(0, dp(10), 0, dp(10))
+                    }
+                    if (state.section == R.string.chats) {
+                        line.isFocusable = true
+                        line.setOnClickListener { openConversation(current, row.getString("id")) }
+                    }
+                    column.addView(line)
+                    line.addView(TextView(this).apply {
+                        text = title.take(1).uppercase()
+                        gravity = Gravity.CENTER
+                        textSize = 19f
+                        setTextColor(0xffc4c6ff.toInt())
+                        background = android.graphics.drawable.GradientDrawable().apply {
+                            shape = android.graphics.drawable.GradientDrawable.OVAL
+                            setColor(0xff383a57.toInt())
+                        }
+                    }, dp(46), dp(46))
+                    val caption = LinearLayout(this).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(14), 0, 0, 0)
+                    }
+                    line.addView(caption)
+                    caption.addView(TextView(this).apply { text = title; textSize = 18f })
+                    if (subtitle.isNotEmpty()) caption.addView(TextView(this).apply { text = subtitle; textSize = 14f })
+                }
+            }
+        }
+        if (state.message != 0) label(getString(state.message), 16f)
+    }
+
     private fun render() {
         state.handler.removeCallbacks(deadline)
         val session = state.session
@@ -122,9 +355,12 @@ class MainActivity : Activity() {
             val remaining = Duration.between(Instant.now(), session.expires).toMillis()
             if (remaining <= 0) {
                 state.session = null
+                state.navigate(R.string.chats)
                 state.message = R.string.expired
             } else state.handler.postDelayed(deadline, remaining)
         }
+        if (conversation != null && state.session != null) return
+        closeConversation()
         column = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER_VERTICAL
@@ -134,7 +370,13 @@ class MainActivity : Activity() {
         }
         setContentView(ScrollView(this).apply { isFillViewport = true; addView(column) })
         val current = state.session
-        label(getString(if (current == null) R.string.title else R.string.connected), 28f)
+        if (current != null) {
+            getPreferences(MODE_PRIVATE).edit().putString("server", current.origin).apply()
+            renderSection(current)
+            return
+        }
+        action(R.string.language) { language() }
+        label(getString(R.string.title), 28f)
         label(getString(R.string.client_version, BuildConfig.VERSION_NAME), 14f).setPadding(0, 0, 0, dp(24))
         if (current == null) {
             address = field(R.string.server, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, state.address)
@@ -169,15 +411,6 @@ class MainActivity : Activity() {
             password.setOnEditorActionListener { _, action, _ ->
                 action == EditorInfo.IME_ACTION_GO && submit.isEnabled && submit.performClick()
             }
-        } else {
-            getPreferences(MODE_PRIVATE).edit().putString("server", current.origin).apply()
-            label(current.login, 22f)
-            label(current.origin, 16f)
-            column.addView(Button(this).apply {
-                setText(R.string.sign_out)
-                isEnabled = !state.busy
-                setOnClickListener { state.request { api.signOut(current); null } }
-            })
         }
         val message = if (state.busy) R.string.busy else state.message
         if (message != 0) label(getString(message), 16f).accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE

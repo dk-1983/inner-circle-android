@@ -66,6 +66,39 @@ internal class InnerServer(
         }
     }
 
+    private fun read(session: Session, path: String): String {
+        val http = connection(session.origin, path, "GET")
+        try {
+            http.setRequestProperty("Authorization", "Bearer " + session.token)
+            if (http.responseCode != 200) throw HttpFailure(http.responseCode)
+            return http.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+        } finally {
+            http.disconnect()
+        }
+    }
+
+    fun list(session: Session, section: Int): List<JSONObject> {
+        val rows = linkedMapOf<String, JSONObject>()
+        val path = when (section) {
+            R.string.chats -> "/api/v1/chats"
+            R.string.calls -> "/api/v1/calls"
+            R.string.devices -> "/api/v1/linked-devices"
+            R.string.profile -> return listOf(JSONObject(read(session, "/api/v1/profile")))
+            else -> error("Invalid section")
+        }
+        var offset = 0
+        do {
+            val suffix = if (offset == 0) "" else "?offset=$offset"
+            val page = org.json.JSONArray(read(session, path + suffix))
+            for (index in 0 until page.length()) {
+                val row = page.getJSONObject(index)
+                rows.putIfAbsent(row.getString("id"), row)
+            }
+            offset += page.length()
+        } while (section == R.string.chats && page.length() == 100)
+        return rows.values.toList()
+    }
+
     fun signOut(session: Session) {
         val http = connection(session.origin, "/api/v1/session", "DELETE")
         try {

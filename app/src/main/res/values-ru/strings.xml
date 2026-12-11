@@ -17,4 +17,25 @@
     <string name="network">Не удалось установить защищённое соединение. Проверьте адрес, сеть и сертификат сервера.</string>
     <string name="failed">Неожиданный ответ сервера. Проверьте, что по этому адресу работает Inner.</string>
     <string name="expired">Сессия истекла. Войдите снова.</string>
+    <string name="chats">Личные чаты</string>
+    <string name="menu">Главное меню</string>
+    <string name="calls">Звонки</string>
+    <string name="profile">Мой профиль</string>
+    <string name="settings">Настройки</string>
+    <string name="devices">Устройства</string>
+    <string name="about">О программе</string>
+    <string name="language">Язык</string>
+    <string name="auto_language">Авто</string>
+    <string name="refresh">Обновить</string>
+    <string name="empty_chats">Диалогов пока нет.</string>
+    <string name="empty_calls">Звонков пока нет.</string>
+    <string name="empty_devices">Связанных устройств нет.</string>
+    <string name="current_device">Это устройство</string>
+    <string name="incoming">Входящий</string>
+    <string name="outgoing">Исходящий</string>
+    <string name="answered">Принят</string>
+    <string name="missed">Пропущен</string>
+    <string name="ringing">Идёт вызов</string>
+    <string name="loading">Загрузка…</string>
+    <string name="open_messenger">Открыть мессенджер</string>
 </resources>

@@ -4,7 +4,7 @@
 
 Android client for Inner Circle, a self-hosted messenger with encrypted chats and voice and video calls.
 
-Enter the public HTTPS address of your Inner server (a hostname and optional port), then sign in with an existing username and password. On success the client displays the account and server. Sign out to revoke the session. The client remembers the server address and keeps the session token in memory until sign-out, expiry, or process termination. The application module is in `app/`, with Kotlin sources and localized Android resources under `app/src/main/`.
+Enter the public HTTPS address of your Inner server (a hostname and optional port), then sign in with an existing username and password. After sign-in the client lists the account’s private chats. Tap a conversation to open the server-hosted messenger inside the app, or choose Open messenger to start a chat. Existing encrypted history may require linking this installation from a trusted device. The native menu includes profile, call history, language settings (Auto, Eng, Ru), linked devices, About and sign-out. Sign out to revoke the session. The client remembers the server address and keeps the session token in memory until sign-out, expiry, or process termination. The application module is in `app/`, with Kotlin sources and localized Android resources under `app/src/main/`.
 
 ## Build
 
