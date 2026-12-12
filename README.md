@@ -14,7 +14,7 @@ Sign in to the same account on both devices. Choose **Devices → Link a device 
 
 In Settings, enable background notifications and allow Android notifications. The app keeps an ongoing notification and connects directly to the selected server using GET /api/v1/push/events. Requires an updated server with Push enabled. Each account remembers its choice. Tap an alert to open its chat. Notifications contain no message body. The service uses the current in-memory session and stops on sign-out, expiry or process termination. After a force stop or reboot, open the app and sign in again. Power saving and network loss may delay alerts.
 
-In Open messenger, use the attachment or profile picture control to take a photo or choose a file. The system camera receives access only to the temporary photo. Calls and recordings ask for camera and/or microphone permission for the selected HTTPS origin. Test QR scanning, a voice note, an incoming video call and camera capture separately, including denied permission and cancellation.
+In Open messenger, use the attachment or profile picture control to take a photo or choose a file. The system camera receives access only to the temporary photo. Calls and recordings ask for camera and/or microphone permission for the selected HTTPS origin. Grants are reused only within the current messenger view while Android permission remains active. After the initial prompts, hold the record button again to see the live circular video preview on updated servers. Test QR scanning, a voice note, an incoming video call and camera capture separately, including denied permission and cancellation.
 
 ## Build
 

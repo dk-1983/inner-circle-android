@@ -80,6 +80,7 @@ internal class ConversationView(
         callback.onReceiveValue(uri?.takeIf { it.scheme == "content" }?.let { arrayOf(it) })
     }
 
+    private val approvedMedia = mutableSetOf<String>()
     private var pendingMedia: PermissionRequest? = null
     private var mediaDialog: AlertDialog? = null
 
@@ -89,6 +90,7 @@ internal class ConversationView(
         mediaDialog?.dismiss()
         mediaDialog = null
         if (allowed && isAttachedToWindow && !activity.isFinishing) {
+            approvedMedia.addAll(request.resources)
             request.grant(request.resources)
         } else request.deny()
     }
@@ -131,7 +133,7 @@ internal class ConversationView(
             }
 
             override fun onPermissionRequest(request: PermissionRequest) {
-                if (pendingMedia != null || !isAttachedToWindow ||
+                if (pendingMedia != null || !isAttachedToWindow || !isShown ||
                     !isMediaRequest(origin, request.origin.toString(), request.resources)) {
                     request.deny()
                     return
@@ -142,6 +144,10 @@ internal class ConversationView(
                     else Manifest.permission.RECORD_AUDIO
                 }
                 val missing = permissions.filter { activity.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+                if (missing.isEmpty() && request.resources.all { it in approvedMedia }) {
+                    finishMediaRequest(true)
+                    return
+                }
                 val names = permissions.joinToString(", ") {
                     activity.getString(if (it == Manifest.permission.CAMERA) R.string.camera else R.string.microphone)
                 }
