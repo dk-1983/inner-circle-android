@@ -111,8 +111,8 @@ class MainActivity : Activity() {
     private val api = InnerServer()
     private val deadline = Runnable { render() }
     private var conversation: ConversationView? = null
-    private fun openConversation(current: Session, id: String?) {
-        val screen = ConversationView(this, current, id,
+    private fun openConversation(current: Session, id: String?, devices: Boolean = false) {
+        val screen = ConversationView(this, current, id, devices,
             getSharedPreferences("interface", MODE_PRIVATE).getString("language", "") ?: "")
         conversation = screen
         setContentView(screen)
@@ -122,8 +122,16 @@ class MainActivity : Activity() {
         val screen = conversation ?: return
         conversation = null
         (screen.parent as? android.view.ViewGroup)?.removeView(screen)
+        screen.finishCameraRequest(false)
         screen.stopLoading()
         screen.destroy()
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == ConversationView.CAMERA_REQUEST) {
+            conversation?.finishCameraRequest(grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        }
     }
 
     private lateinit var column: LinearLayout
@@ -285,6 +293,9 @@ class MainActivity : Activity() {
             }
             else -> {
                 if (state.section == R.string.chats) action(R.string.open_messenger) { openConversation(current, null) }
+                if (state.section == R.string.devices) {
+                    action(R.string.link_device) { openConversation(current, null, devices = true) }
+                }
                 if (!state.loaded) state.load(api, current)
                 if (state.fetching) label(getString(R.string.loading), 16f)
                 else {

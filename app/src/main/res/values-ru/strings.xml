@@ -38,4 +38,6 @@
     <string name="ringing">Идёт вызов</string>
     <string name="loading">Загрузка…</string>
     <string name="open_messenger">Открыть мессенджер</string>
+    <string name="link_device">Подключить устройство по QR-коду или ссылке</string>
+    <string name="camera_request">Разрешить серверу %1$s доступ к камере?</string>
 </resources>

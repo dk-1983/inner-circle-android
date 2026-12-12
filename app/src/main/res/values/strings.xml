@@ -39,4 +39,6 @@
     <string name="ringing">Ringing</string>
     <string name="loading">Loading…</string>
     <string name="open_messenger">Open messenger</string>
+    <string name="link_device">Link a device via QR code or link</string>
+    <string name="camera_request">Allow %1$s to use the camera?</string>
 </resources>

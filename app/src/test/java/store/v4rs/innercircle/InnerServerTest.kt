@@ -18,6 +18,17 @@ class InnerServerTest {
         override fun usingProxy() = false
     }
 
+    @Test fun cameraRequiresSelectedServerAndVideoOnly() {
+        val origin = "https://inner.example"
+        val camera = "android.webkit.resource.VIDEO_CAPTURE"
+        assertTrue(isCameraRequest(origin, "$origin:443/", arrayOf(camera)))
+        for (source in listOf("http://inner.example", "$origin:8443", "$origin.other.test", "null")) {
+            assertFalse(isCameraRequest(origin, source, arrayOf(camera)))
+        }
+        assertFalse(isCameraRequest(origin, origin, arrayOf(camera, "android.webkit.resource.AUDIO_CAPTURE")))
+        assertFalse(isCameraRequest(origin, origin, emptyArray()))
+    }
+
     @Test fun validatesPublicOrigin() {
         assertEquals("https://inner.example:8443", serverOrigin(" Inner.Example:8443/ "))
         assertEquals("https://inner.example", serverOrigin("https://inner.example:443/"))
