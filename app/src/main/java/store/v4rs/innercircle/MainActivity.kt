@@ -1,6 +1,8 @@
 package store.v4rs.innercircle
 
 import android.app.Activity
+import android.content.Intent
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
@@ -122,16 +124,65 @@ class MainActivity : Activity() {
         val screen = conversation ?: return
         conversation = null
         (screen.parent as? android.view.ViewGroup)?.removeView(screen)
-        screen.finishCameraRequest(false)
+        screen.finishPhoto(false)
+        screen.finishMediaRequest(false)
         screen.stopLoading()
         screen.destroy()
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == ConversationView.CAMERA_REQUEST) {
-            conversation?.finishCameraRequest(grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED)
+        if (requestCode == ConversationView.TAKE_PHOTO) {
+            if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) conversation?.takePhoto()
+            else conversation?.finishPhoto(false)
+            return
         }
+        if (requestCode == 102) {
+            if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                state.session?.let { enableAlerts(it) }
+            } else Toast.makeText(this, R.string.notifications_denied, Toast.LENGTH_LONG).show()
+            return
+        }
+        if (requestCode == ConversationView.MEDIA_REQUEST) {
+            conversation?.finishMediaRequest(grantResults.isNotEmpty() &&
+                grantResults.all { it == android.content.pm.PackageManager.PERMISSION_GRANTED })
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == ConversationView.TAKE_PHOTO) conversation?.finishPhoto(resultCode == RESULT_OK)
+        if (requestCode == ConversationView.PICK_FILE) {
+            conversation?.finishSelection(if (resultCode == RESULT_OK) data?.data else null)
+        }
+    }
+
+    private fun preference(session: Session) = "alerts:" + session.origin + "/" + session.login
+
+    private fun enableAlerts(session: Session) {
+        if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
+            != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 102)
+            return
+        }
+        getPreferences(MODE_PRIVATE).edit().putBoolean(preference(session), true).apply()
+        NotificationService.start(this, session)
+        render()
+    }
+
+    private fun openAlert(intent: Intent) {
+        if (intent.action != NotificationService.OPEN_CHAT) return
+        val current = state.session ?: return
+        if (current !== NotificationService.current || !current.expires.isAfter(Instant.now())) return
+        val id = runCatching { java.util.UUID.fromString(intent.getStringExtra("chat")).toString() }.getOrNull() ?: return
+        intent.action = null
+        closeConversation()
+        openConversation(current, id)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        openAlert(intent)
     }
 
     private lateinit var column: LinearLayout
@@ -161,8 +212,11 @@ class MainActivity : Activity() {
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        val cutoff = System.currentTimeMillis() - Duration.ofDays(1).toMillis()
+        java.io.File(cacheDir, "captures").listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
         state = lastNonConfigurationInstance as? LoginState ?: LoginState().apply {
             address = getPreferences(MODE_PRIVATE).getString("server", "") ?: ""
+            session = NotificationService.current
         }
         findViewById<View>(android.R.id.content).setOnApplyWindowInsetsListener { view, insets ->
             @Suppress("DEPRECATION")
@@ -172,6 +226,7 @@ class MainActivity : Activity() {
         }
         state.changed = ::render
         render()
+        openAlert(intent)
     }
 
     override fun onResume() {
@@ -285,7 +340,17 @@ class MainActivity : Activity() {
         })
         if (state.section != R.string.chats) action(R.string.chats) { navigate(R.string.chats) }
         when (state.section) {
-            R.string.settings -> action(R.string.language) { language() }
+            R.string.settings -> {
+                action(R.string.language) { language() }
+                label(getString(R.string.alert_hint), 15f)
+                if (NotificationService.current === current) {
+                    action(R.string.stop_alerts) {
+                        getPreferences(MODE_PRIVATE).edit().remove(preference(current)).apply()
+                        NotificationService.stop(this)
+                        render()
+                    }
+                } else action(R.string.start_alerts) { enableAlerts(current) }
+            }
             R.string.about -> {
                 label(getString(R.string.app_name), 20f)
                 label(getString(R.string.client_version, BuildConfig.VERSION_NAME), 16f)
@@ -370,6 +435,7 @@ class MainActivity : Activity() {
                 state.message = R.string.expired
             } else state.handler.postDelayed(deadline, remaining)
         }
+        if (state.session == null && NotificationService.current != null) NotificationService.stop(this)
         if (conversation != null && state.session != null) return
         closeConversation()
         column = LinearLayout(this).apply {
@@ -383,6 +449,11 @@ class MainActivity : Activity() {
         val current = state.session
         if (current != null) {
             getPreferences(MODE_PRIVATE).edit().putString("server", current.origin).apply()
+            if (getPreferences(MODE_PRIVATE).getBoolean(preference(current), false) &&
+                (Build.VERSION.SDK_INT < 33 || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
+                    android.content.pm.PackageManager.PERMISSION_GRANTED)) {
+                NotificationService.start(this, current)
+            }
             renderSection(current)
             return
         }

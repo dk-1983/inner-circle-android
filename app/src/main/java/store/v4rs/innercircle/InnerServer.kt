@@ -99,6 +99,21 @@ internal class InnerServer(
         return rows.values.toList()
     }
 
+    fun alerts(session: Session, tag: String?): AlertSnapshot? {
+        val http = connection(session.origin, "/api/v1/push/events", "GET")
+        try {
+            http.setRequestProperty("Authorization", "Bearer " + session.token)
+            if (tag != null) http.setRequestProperty("If-None-Match", tag)
+            if (http.responseCode == 304 && tag != null) return null
+            if (http.responseCode != 200) throw HttpFailure(http.responseCode)
+            val etag = requireNotNull(http.getHeaderField("ETag"))
+            val body = http.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
+            return AlertSnapshot.parse(etag, body)
+        } finally {
+            http.disconnect()
+        }
+    }
+
     fun signOut(session: Session) {
         val http = connection(session.origin, "/api/v1/session", "DELETE")
         try {

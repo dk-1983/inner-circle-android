@@ -16,14 +16,15 @@ android {
         applicationId = "store.v4rs.innercircle"
         minSdk = 26
         targetSdk = 35
-        versionCode = 2
-        versionName = "2026.12.2"
+        versionCode = 3
+        versionName = "2026.12.3"
     }
     buildFeatures { buildConfig = true }
 }
 kotlin { jvmToolchain(17) }
 
 dependencies {
+    implementation("androidx.core:core:1.15.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
 }

@@ -18,15 +18,32 @@ class InnerServerTest {
         override fun usingProxy() = false
     }
 
-    @Test fun cameraRequiresSelectedServerAndVideoOnly() {
+    @Test fun mediaRequiresSelectedServerAndKnownResources() {
         val origin = "https://inner.example"
         val camera = "android.webkit.resource.VIDEO_CAPTURE"
-        assertTrue(isCameraRequest(origin, "$origin:443/", arrayOf(camera)))
+        assertTrue(isMediaRequest(origin, "$origin:443/", arrayOf(camera)))
         for (source in listOf("http://inner.example", "$origin:8443", "$origin.other.test", "null")) {
-            assertFalse(isCameraRequest(origin, source, arrayOf(camera)))
+            assertFalse(isMediaRequest(origin, source, arrayOf(camera)))
         }
-        assertFalse(isCameraRequest(origin, origin, arrayOf(camera, "android.webkit.resource.AUDIO_CAPTURE")))
-        assertFalse(isCameraRequest(origin, origin, emptyArray()))
+        assertTrue(isMediaRequest(origin, origin, arrayOf(camera, "android.webkit.resource.AUDIO_CAPTURE")))
+        assertFalse(isMediaRequest(origin, origin, arrayOf(camera, "unknown")))
+        assertFalse(isMediaRequest(origin, origin, emptyArray()))
+    }
+
+    @Test fun alertsUseConditionalRequestsAndRejectMalformedEvents() {
+        val tag = "\"" + "a".repeat(64) + "\""
+        val id = "00000000-0000-4000-8000-000000000010"
+        val item = """{"kind":"message","chat":"$id","id":"7"}"""
+        val snapshot = AlertSnapshot.parse(tag, "[$item,$item]")
+        assertEquals(setOf(Alert(id, "message", "7")), snapshot.events)
+        assertTrue(runCatching { AlertSnapshot.parse(tag, "[" + item.replace("message", "call") + "]") }.isFailure)
+        val session = Session("https://inner.example", "friend", "a".repeat(64), java.time.Instant.MAX)
+        val server = InnerServer { url ->
+            assertEquals("/api/v1/push/events", url.path)
+            Response(url, 304, "")
+        }
+        assertNull(server.alerts(session, tag))
+        assertThrows(HttpFailure::class.java) { server.alerts(session, null) }
     }
 
     @Test fun validatesPublicOrigin() {

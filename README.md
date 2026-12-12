@@ -10,6 +10,12 @@ Enter the public HTTPS address of your Inner server (a hostname and optional por
 
 Sign in to the same account on both devices. Choose **Devices → Link a device via QR code or link**. On a trusted device, scan the new device’s request and approve it. Alternatively, generate a link on the trusted device and scan it on the new one. You can paste the link if the camera is unavailable. Scanning requires a server with the Devices QR scanner. The embedded web client decodes camera frames locally.
 
+## Notifications, camera and microphone
+
+In Settings, enable background notifications and allow Android notifications. The app keeps an ongoing notification and connects directly to the selected server using GET /api/v1/push/events. Requires an updated server with Push enabled. Each account remembers its choice. Tap an alert to open its chat. Notifications contain no message body. The service uses the current in-memory session and stops on sign-out, expiry or process termination. After a force stop or reboot, open the app and sign in again. Power saving and network loss may delay alerts.
+
+In Open messenger, use the attachment or profile picture control to take a photo or choose a file. The system camera receives access only to the temporary photo. Calls and recordings ask for camera and/or microphone permission for the selected HTTPS origin. Test QR scanning, a voice note, an incoming video call and camera capture separately, including denied permission and cancellation.
+
 ## Build
 
 Open the repository root in Android Studio and sync Gradle. Use JDK 17 and Android SDK Platform 35. To build a debug APK on Windows, run `gradlew.bat assembleDebug`. On Linux or macOS, run `./gradlew assembleDebug`. The output is `app/build/outputs/apk/debug/app-debug.apk`.

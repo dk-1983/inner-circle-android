@@ -14,8 +14,9 @@ import org.json.JSONObject
 import java.net.URI
 import java.util.UUID
 
-internal fun isCameraRequest(origin: String, source: String, resources: Array<out String>): Boolean {
-    if (resources.singleOrNull() != PermissionRequest.RESOURCE_VIDEO_CAPTURE) return false
+internal fun isMediaRequest(origin: String, source: String, resources: Array<out String>): Boolean {
+    if (resources.isEmpty() || resources.any { it != PermissionRequest.RESOURCE_VIDEO_CAPTURE &&
+            it != PermissionRequest.RESOURCE_AUDIO_CAPTURE }) return false
     return runCatching { serverOrigin(source) }.getOrNull() == origin
 }
 
@@ -29,19 +30,66 @@ internal class ConversationView(
     language: String
 ) : WebView(activity) {
     companion object {
-        const val CAMERA_REQUEST = 101
+        const val MEDIA_REQUEST = 101
+        const val PICK_FILE = 103
+        const val TAKE_PHOTO = 104
     }
 
-    private var pendingCamera: PermissionRequest? = null
-    private var cameraDialog: AlertDialog? = null
+    private var fileChoice: android.webkit.ValueCallback<Array<android.net.Uri>>? = null
 
-    fun finishCameraRequest(allowed: Boolean) {
-        val request = pendingCamera ?: return
-        pendingCamera = null
-        cameraDialog?.dismiss()
-        cameraDialog = null
+    private var capture: java.io.File? = null
+    private var captureUri: android.net.Uri? = null
+
+    fun takePhoto() {
+        if (fileChoice == null) return
+        if (activity.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
+            activity.requestPermissions(arrayOf(Manifest.permission.CAMERA), TAKE_PHOTO)
+            return
+        }
+        try {
+            val directory = java.io.File(activity.cacheDir, "captures").apply { mkdirs() }
+            val file = java.io.File.createTempFile("photo-", ".jpg", directory)
+            capture = file
+            val uri = androidx.core.content.FileProvider.getUriForFile(activity, activity.packageName + ".camera", file)
+            captureUri = uri
+            val intent = android.content.Intent(android.provider.MediaStore.ACTION_IMAGE_CAPTURE).apply {
+                putExtra(android.provider.MediaStore.EXTRA_OUTPUT, uri)
+                clipData = android.content.ClipData.newRawUri("photo", uri)
+                addFlags(android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION or android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+            }
+            activity.startActivityForResult(intent, TAKE_PHOTO)
+        } catch (_: Exception) {
+            android.widget.Toast.makeText(activity, R.string.capture_failed, android.widget.Toast.LENGTH_SHORT).show()
+            finishPhoto(false)
+        }
+    }
+
+    fun finishPhoto(success: Boolean) {
+        val uri = captureUri
+        if (uri != null) activity.revokeUriPermission(uri, android.content.Intent.FLAG_GRANT_WRITE_URI_PERMISSION or android.content.Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        val valid = success && (capture?.length() ?: 0L) > 0L
+        if (!valid) capture?.delete()
+        capture = null
+        captureUri = null
+        finishSelection(if (valid) uri else null)
+    }
+
+    fun finishSelection(uri: android.net.Uri?) {
+        val callback = fileChoice ?: return
+        fileChoice = null
+        callback.onReceiveValue(uri?.takeIf { it.scheme == "content" }?.let { arrayOf(it) })
+    }
+
+    private var pendingMedia: PermissionRequest? = null
+    private var mediaDialog: AlertDialog? = null
+
+    fun finishMediaRequest(allowed: Boolean) {
+        val request = pendingMedia ?: return
+        pendingMedia = null
+        mediaDialog?.dismiss()
+        mediaDialog = null
         if (allowed && isAttachedToWindow && !activity.isFinishing) {
-            request.grant(arrayOf(PermissionRequest.RESOURCE_VIDEO_CAPTURE))
+            request.grant(request.resources)
         } else request.deny()
     }
 
@@ -54,30 +102,65 @@ internal class ConversationView(
         settings.allowContentAccess = false
         settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
         webChromeClient = object : WebChromeClient() {
+            override fun onShowFileChooser(
+                webView: WebView,
+                callback: android.webkit.ValueCallback<Array<android.net.Uri>>,
+                params: FileChooserParams
+            ): Boolean {
+                if (fileChoice != null) {
+                    callback.onReceiveValue(null)
+                    return true
+                }
+                fileChoice = callback
+                val picker = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
+                    addCategory(android.content.Intent.CATEGORY_OPENABLE)
+                    type = params.acceptTypes.singleOrNull()?.takeIf { it.contains('/') } ?: "*/*"
+                }
+                AlertDialog.Builder(activity)
+                    .setItems(arrayOf(activity.getString(R.string.take_photo), activity.getString(R.string.choose_file))) { _, index ->
+                        if (index == 0) takePhoto()
+                        else try {
+                            activity.startActivityForResult(picker, PICK_FILE)
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            finishSelection(null)
+                        }
+                    }
+                    .setOnCancelListener { finishSelection(null) }
+                    .show()
+                return true
+            }
+
             override fun onPermissionRequest(request: PermissionRequest) {
-                if (pendingCamera != null || !isAttachedToWindow ||
-                    !isCameraRequest(origin, request.origin.toString(), request.resources)) {
+                if (pendingMedia != null || !isAttachedToWindow ||
+                    !isMediaRequest(origin, request.origin.toString(), request.resources)) {
                     request.deny()
                     return
                 }
-                pendingCamera = request
-                if (activity.checkSelfPermission(Manifest.permission.CAMERA) != PackageManager.PERMISSION_GRANTED) {
-                    activity.requestPermissions(arrayOf(Manifest.permission.CAMERA), CAMERA_REQUEST)
-                    return
+                pendingMedia = request
+                val permissions = request.resources.map {
+                    if (it == PermissionRequest.RESOURCE_VIDEO_CAPTURE) Manifest.permission.CAMERA
+                    else Manifest.permission.RECORD_AUDIO
                 }
-                cameraDialog = AlertDialog.Builder(activity)
-                    .setMessage(activity.getString(R.string.camera_request, origin))
-                    .setPositiveButton(android.R.string.ok) { _, _ -> finishCameraRequest(true) }
-                    .setNegativeButton(android.R.string.cancel) { _, _ -> finishCameraRequest(false) }
-                    .setOnCancelListener { finishCameraRequest(false) }
+                val missing = permissions.filter { activity.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+                val names = permissions.joinToString(", ") {
+                    activity.getString(if (it == Manifest.permission.CAMERA) R.string.camera else R.string.microphone)
+                }
+                mediaDialog = AlertDialog.Builder(activity)
+                    .setMessage(activity.getString(R.string.media_request, origin, names))
+                    .setPositiveButton(android.R.string.ok) { _, _ ->
+                        if (missing.isEmpty()) finishMediaRequest(true)
+                        else activity.requestPermissions(missing.toTypedArray(), MEDIA_REQUEST)
+                    }
+                    .setNegativeButton(android.R.string.cancel) { _, _ -> finishMediaRequest(false) }
+                    .setOnCancelListener { finishMediaRequest(false) }
                     .show()
             }
 
             override fun onPermissionRequestCanceled(request: PermissionRequest) {
-                if (pendingCamera === request) {
-                    pendingCamera = null
-                    cameraDialog?.dismiss()
-                    cameraDialog = null
+                if (pendingMedia === request) {
+                    pendingMedia = null
+                    mediaDialog?.dismiss()
+                    mediaDialog = null
                 }
             }
         }

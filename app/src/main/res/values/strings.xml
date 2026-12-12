@@ -40,5 +40,21 @@
     <string name="loading">Loading…</string>
     <string name="open_messenger">Open messenger</string>
     <string name="link_device">Link a device via QR code or link</string>
-    <string name="camera_request">Allow %1$s to use the camera?</string>
+    <string name="start_alerts">Enable background notifications</string>
+    <string name="stop_alerts">Stop background notifications</string>
+    <string name="alert_hint">Keep a direct connection to your Inner server during this session. Android displays an ongoing notification. This uses battery and mobile data.</string>
+    <string name="notifications_denied">Allow notifications in Android settings.</string>
+    <string name="connection">Background connection</string>
+    <string name="connecting">Connecting to Inner…</string>
+    <string name="listening">Listening for messages and calls</string>
+    <string name="reconnecting">Connection lost. Reconnecting…</string>
+    <string name="unavailable">Notifications unavailable. Check the server version and push setting.</string>
+    <string name="call_alert">Incoming call</string>
+    <string name="message_alert">New message</string>
+    <string name="media_request">Allow %1$s to use %2$s?</string>
+    <string name="camera">camera</string>
+    <string name="microphone">microphone</string>
+    <string name="take_photo">Take photo</string>
+    <string name="choose_file">Choose file</string>
+    <string name="capture_failed">Camera unavailable. Check camera permissions.</string>
 </resources>

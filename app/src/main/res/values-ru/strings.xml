@@ -39,5 +39,21 @@
     <string name="loading">Загрузка…</string>
     <string name="open_messenger">Открыть мессенджер</string>
     <string name="link_device">Подключить устройство по QR-коду или ссылке</string>
-    <string name="camera_request">Разрешить серверу %1$s доступ к камере?</string>
+    <string name="start_alerts">Включить фоновые уведомления</string>
+    <string name="stop_alerts">Отключить фоновые уведомления</string>
+    <string name="alert_hint">Прямое соединение с вашим сервером Inner на время сеанса. Android покажет постоянное уведомление. Служба расходует заряд и мобильный трафик.</string>
+    <string name="notifications_denied">Разрешите уведомления в настройках Android.</string>
+    <string name="connection">Фоновое соединение</string>
+    <string name="connecting">Подключение к Inner…</string>
+    <string name="listening">Ожидание сообщений и звонков</string>
+    <string name="reconnecting">Связь потеряна. Повторное подключение…</string>
+    <string name="unavailable">Уведомления недоступны. Проверьте версию сервера и настройку Push.</string>
+    <string name="call_alert">Входящий звонок</string>
+    <string name="message_alert">Новое сообщение</string>
+    <string name="media_request">Разрешить серверу %1$s использовать %2$s?</string>
+    <string name="camera">камеру</string>
+    <string name="microphone">микрофон</string>
+    <string name="take_photo">Сделать фото</string>
+    <string name="choose_file">Выбрать файл</string>
+    <string name="capture_failed">Камера недоступна. Проверьте разрешения.</string>
 </resources>
