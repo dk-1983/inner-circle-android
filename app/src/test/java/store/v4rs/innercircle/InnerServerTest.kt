@@ -18,6 +18,16 @@ class InnerServerTest {
         override fun usingProxy() = false
     }
 
+    @Test fun voiceAndVideoRequestOnlyTheirRuntimePermissions() {
+        val audio = "android.webkit.resource.AUDIO_CAPTURE"
+        val camera = "android.webkit.resource.VIDEO_CAPTURE"
+        assertEquals(listOf("android.permission.RECORD_AUDIO"), mediaPermissions(arrayOf(audio)))
+        assertEquals(listOf("android.permission.CAMERA"), mediaPermissions(arrayOf(camera)))
+        assertEquals(listOf("android.permission.RECORD_AUDIO", "android.permission.CAMERA"),
+            mediaPermissions(arrayOf(audio, camera, audio)))
+        assertThrows(IllegalStateException::class.java) { mediaPermissions(arrayOf("unknown")) }
+    }
+
     @Test fun mediaRequiresSelectedServerAndKnownResources() {
         val origin = "https://inner.example"
         val camera = "android.webkit.resource.VIDEO_CAPTURE"

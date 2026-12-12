@@ -20,6 +20,14 @@ internal fun isMediaRequest(origin: String, source: String, resources: Array<out
     return runCatching { serverOrigin(source) }.getOrNull() == origin
 }
 
+internal fun mediaPermissions(resources: Array<out String>): List<String> = resources.map {
+    when (it) {
+        PermissionRequest.RESOURCE_VIDEO_CAPTURE -> Manifest.permission.CAMERA
+        PermissionRequest.RESOURCE_AUDIO_CAPTURE -> Manifest.permission.RECORD_AUDIO
+        else -> error("Unsupported capture resource")
+    }
+}.distinct()
+
 /** Uses the selected server's web client for device keys and encrypted conversations. */
 @SuppressLint("SetJavaScriptEnabled")
 internal class ConversationView(
@@ -84,15 +92,66 @@ internal class ConversationView(
     private var pendingMedia: PermissionRequest? = null
     private var mediaDialog: AlertDialog? = null
 
-    fun finishMediaRequest(allowed: Boolean) {
+    private var awaitingAndroid = false
+    private val mediaQueue = ArrayDeque<PermissionRequest>()
+
+    private fun handleMedia(request: PermissionRequest) {
+        if (pendingMedia != null || awaitingAndroid) {
+            mediaQueue.addLast(request)
+            return
+        }
+        pendingMedia = request
+        val permissions = mediaPermissions(request.resources)
+        val missing = permissions.filter { activity.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (missing.isEmpty() && request.resources.all { it in approvedMedia }) {
+            finishMediaRequest(true)
+            return
+        }
+        val names = permissions.joinToString(", ") {
+            activity.getString(if (it == Manifest.permission.CAMERA) R.string.camera else R.string.microphone)
+        }
+        mediaDialog = AlertDialog.Builder(activity)
+            .setMessage(activity.getString(R.string.media_request, sessionOrigin, names))
+            .setPositiveButton(android.R.string.ok) { _, _ ->
+                if (missing.isEmpty()) finishMediaRequest(true)
+                else {
+                    awaitingAndroid = true
+                    activity.requestPermissions(missing.toTypedArray(), MEDIA_REQUEST)
+                }
+            }
+            .setNegativeButton(android.R.string.cancel) { _, _ -> finishMediaRequest(false) }
+            .setOnCancelListener { finishMediaRequest(false) }
+            .show()
+    }
+
+    private val sessionOrigin = session.origin
+
+    fun closeMedia() {
+        while (mediaQueue.isNotEmpty()) mediaQueue.removeFirst().deny()
+        finishMediaRequest(false)
+    }
+
+    fun onMediaPermissionResult(allowed: Boolean) {
+        if (!awaitingAndroid) return
+        awaitingAndroid = false
+        if (pendingMedia == null) nextMediaRequest() else finishMediaRequest(allowed)
+    }
+
+    private fun finishMediaRequest(allowed: Boolean) {
         val request = pendingMedia ?: return
         pendingMedia = null
         mediaDialog?.dismiss()
         mediaDialog = null
-        if (allowed && isAttachedToWindow && !activity.isFinishing) {
+        if (allowed && isAttachedToWindow && isShown && !activity.isFinishing &&
+            mediaPermissions(request.resources).all { activity.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED }) {
             approvedMedia.addAll(request.resources)
             request.grant(request.resources)
         } else request.deny()
+        nextMediaRequest()
+    }
+
+    private fun nextMediaRequest() {
+        if (!awaitingAndroid && mediaQueue.isNotEmpty()) handleMedia(mediaQueue.removeFirst())
     }
 
     init {
@@ -100,6 +159,8 @@ internal class ConversationView(
         val id = requestedChat?.let { UUID.fromString(it).toString() }
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
+        // Remote WebRTC tracks and the camera preview arrive after the initiating tap.
+        settings.mediaPlaybackRequiresUserGesture = false
         settings.allowFileAccess = false
         settings.allowContentAccess = false
         settings.mixedContentMode = android.webkit.WebSettings.MIXED_CONTENT_NEVER_ALLOW
@@ -133,33 +194,12 @@ internal class ConversationView(
             }
 
             override fun onPermissionRequest(request: PermissionRequest) {
-                if (pendingMedia != null || !isAttachedToWindow || !isShown ||
-                    !isMediaRequest(origin, request.origin.toString(), request.resources)) {
+                if (!isAttachedToWindow || !isShown || activity.isFinishing ||
+                    !isMediaRequest(origin, request.origin.toString(), request.resources) || mediaQueue.size >= 2) {
                     request.deny()
                     return
                 }
-                pendingMedia = request
-                val permissions = request.resources.map {
-                    if (it == PermissionRequest.RESOURCE_VIDEO_CAPTURE) Manifest.permission.CAMERA
-                    else Manifest.permission.RECORD_AUDIO
-                }
-                val missing = permissions.filter { activity.checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
-                if (missing.isEmpty() && request.resources.all { it in approvedMedia }) {
-                    finishMediaRequest(true)
-                    return
-                }
-                val names = permissions.joinToString(", ") {
-                    activity.getString(if (it == Manifest.permission.CAMERA) R.string.camera else R.string.microphone)
-                }
-                mediaDialog = AlertDialog.Builder(activity)
-                    .setMessage(activity.getString(R.string.media_request, origin, names))
-                    .setPositiveButton(android.R.string.ok) { _, _ ->
-                        if (missing.isEmpty()) finishMediaRequest(true)
-                        else activity.requestPermissions(missing.toTypedArray(), MEDIA_REQUEST)
-                    }
-                    .setNegativeButton(android.R.string.cancel) { _, _ -> finishMediaRequest(false) }
-                    .setOnCancelListener { finishMediaRequest(false) }
-                    .show()
+                handleMedia(request)
             }
 
             override fun onPermissionRequestCanceled(request: PermissionRequest) {
@@ -167,7 +207,8 @@ internal class ConversationView(
                     pendingMedia = null
                     mediaDialog?.dismiss()
                     mediaDialog = null
-                }
+                    nextMediaRequest()
+                } else mediaQueue.remove(request)
             }
         }
         var opened = false

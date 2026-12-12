@@ -125,7 +125,7 @@ class MainActivity : Activity() {
         conversation = null
         (screen.parent as? android.view.ViewGroup)?.removeView(screen)
         screen.finishPhoto(false)
-        screen.finishMediaRequest(false)
+        screen.closeMedia()
         screen.stopLoading()
         screen.destroy()
     }
@@ -144,7 +144,7 @@ class MainActivity : Activity() {
             return
         }
         if (requestCode == ConversationView.MEDIA_REQUEST) {
-            conversation?.finishMediaRequest(grantResults.isNotEmpty() &&
+            conversation?.onMediaPermissionResult(grantResults.isNotEmpty() &&
                 grantResults.all { it == android.content.pm.PackageManager.PERMISSION_GRANTED })
         }
     }
