@@ -56,4 +56,15 @@
     <string name="take_photo">Сделать фото</string>
     <string name="choose_file">Выбрать файл</string>
     <string name="capture_failed">Камера недоступна. Проверьте разрешения.</string>
+    <string name="remember">Запомнить меня на 30 дней</string>
+    <string name="first_login">Первый вход по приглашению</string>
+    <string name="confirm_password">Повторите пароль</string>
+    <string name="invitation">Код или ссылка для регистрации</string>
+    <string name="save_password">Сохранить пароль</string>
+    <string name="password_rules">От 15 символов до 72 байт в UTF-8.</string>
+    <string name="mismatch">Пароли не совпадают.</string>
+    <string name="invalid_invitation">Проверьте сервер, логин и приглашение. Возможно, код устарел или уже использован.</string>
+    <string name="already_setup">Логин занят или пароль уже задан. Попробуйте войти.</string>
+    <string name="password_saved">Пароль сохранён. Введите новый пароль, чтобы войти.</string>
+    <string name="save_failed">Вы вошли до конца сеанса. Сохранить вход не удалось.</string>
 </resources>

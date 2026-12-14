@@ -65,6 +65,34 @@ class InnerServerTest {
         }
     }
 
+    @Test fun firstSignInValidatesInvitationAndSeparatesSessionRequest() {
+        val code = "c".repeat(64)
+        val origin = "https://inner.example"
+        val requests = mutableListOf<Response>()
+        val api = InnerServer { url ->
+            val reply = if (url.path.endsWith("/setup")) Response(url, 204, "")
+                else Response(url, 201, """{"token":"$code","expiresAt":"2099-12-11T12:00:00Z"}""")
+            requests.add(reply)
+            reply
+        }
+        for (input in listOf(code, "$origin/#enroll=$code")) {
+            api.setup(origin, "user", "new test password", input)
+            val setup = requests.last()
+            assertEquals("/api/v1/users/setup", setup.url.path)
+            val data = JSONObject(setup.sent.toString("UTF-8"))
+            assertEquals(code, data.getString("code"))
+            assertFalse(data.has("remember"))
+        }
+        for (input in listOf("https://elsewhere.test/#enroll=$code", "$origin/#pair=$code", "$origin:8443/#enroll=$code")) {
+            assertTrue(runCatching { api.setup(origin, "user", "new test password", input) }.isFailure)
+        }
+        assertEquals(2, requests.size)
+        api.signIn(origin, "user", "new test password", remember = true)
+        val login = JSONObject(requests.last().sent.toString("UTF-8"))
+        assertTrue(login.getBoolean("remember"))
+        assertFalse(login.has("code"))
+    }
+
     @Test fun exchangesPasswordThenRevokesOnlyThatSession() {
         val token = "a".repeat(64)
         val requests = mutableListOf<Response>()

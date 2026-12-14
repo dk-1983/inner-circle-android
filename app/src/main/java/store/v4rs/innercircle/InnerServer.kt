@@ -22,6 +22,18 @@ internal fun serverOrigin(input: String): String {
     return URI("https", null, uri.host.lowercase(Locale.ROOT), port, null, null, null).toASCIIString()
 }
 
+internal fun enrollmentCode(origin: String, input: String): String {
+    val value = input.trim()
+    val code = if (value.contains('#')) {
+        val uri = URI(value)
+        require(uri.scheme.equals("https", true) && serverOrigin(value.substringBefore('#')) == origin)
+        require(uri.rawFragment.startsWith("enroll="))
+        uri.rawFragment.removePrefix("enroll=")
+    } else value
+    require(code.matches(Regex("[0-9a-f]{64}")))
+    return code
+}
+
 internal class InnerServer(
     private val open: (URL) -> HttpURLConnection = { it.openConnection() as HttpURLConnection }
 ) {
@@ -36,15 +48,34 @@ internal class InnerServer(
             setRequestProperty("Origin", origin)
         }
 
-    fun signIn(address: String, login: String, password: String): Session {
+    fun setup(origin: String, login: String, password: String, invitation: String) {
+        val code = enrollmentCode(origin, invitation)
+        val http = connection(origin, "/api/v1/users/setup", "POST")
+        try {
+            sendCredentials(http, login, password, code = code)
+            if (http.responseCode != 204) throw HttpFailure(http.responseCode)
+        } finally {
+            http.disconnect()
+        }
+    }
+
+    private fun sendCredentials(http: HttpURLConnection, login: String, password: String,
+                                remember: Boolean = false, code: String? = null) {
+        http.doOutput = true
+        http.setRequestProperty("Content-Type", "application/json")
+        val payload = JSONObject().put("login", login).put("password", password)
+        if (remember) payload.put("remember", true)
+        if (code != null) payload.put("code", code)
+        val body = payload.toString().toByteArray()
+        http.setFixedLengthStreamingMode(body.size)
+        http.outputStream.use { it.write(body) }
+    }
+
+    fun signIn(address: String, login: String, password: String, remember: Boolean = false): Session {
         val origin = serverOrigin(address)
         val http = connection(origin, "/api/v1/users/sign-in", "POST")
         try {
-            http.doOutput = true
-            http.setRequestProperty("Content-Type", "application/json")
-            val body = JSONObject().put("login", login).put("password", password).toString().toByteArray()
-            http.setFixedLengthStreamingMode(body.size)
-            http.outputStream.use { it.write(body) }
+            sendCredentials(http, login, password, remember)
             if (http.responseCode != 201) throw HttpFailure(http.responseCode)
             val bytes = ByteArray(4097)
             var size = 0

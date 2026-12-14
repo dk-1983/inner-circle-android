@@ -17,7 +17,9 @@ import java.time.Instant
 import kotlin.concurrent.thread
 
 // Keep an in-flight request and its result across configuration changes.
-private class LoginState {
+private class LoginState(private val store: SessionStore) {
+    var setup = false
+    var remember = false
     var address = ""
     var login = ""
     var session: Session? = null
@@ -63,6 +65,7 @@ private class LoginState {
                 if (generation != ticket || session !== current) return@post
                 fetching = false
                 if (error == R.string.expired) {
+                    store.clear()
                     session = null
                     navigate(R.string.chats)
                 } else if (error == 0) rows = result
@@ -79,17 +82,19 @@ private class LoginState {
         changed?.invoke()
         thread {
             var result: Session? = null
+            var warning = 0
             val error = try {
                 result = action()
+                val signedIn = result
+                if (signedIn != null && remember) {
+                    try { store.save(signedIn) } catch (_: Exception) {
+                        store.clear()
+                        warning = R.string.save_failed
+                    }
+                } else store.clear()
                 0
             } catch (e: HttpFailure) {
-                when (e.status) {
-                    400 -> R.string.format_error
-                    401 -> R.string.invalid
-                    403 -> R.string.origin_error
-                    429 -> R.string.rate
-                    else -> R.string.failed
-                }
+                Feedback.failure(e.status, setup)
             } catch (_: IOException) {
                 R.string.network
             } catch (_: Exception) {
@@ -99,9 +104,12 @@ private class LoginState {
                 if (error == 0) {
                     session = result
                     navigate(R.string.chats)
+                    if (setup) warning = R.string.password_saved
+                    setup = false
+                    remember = false
                 }
                 busy = false
-                message = error
+                message = if (error != 0) error else warning
                 changed?.invoke()
             }
         }
@@ -109,6 +117,7 @@ private class LoginState {
 }
 
 class MainActivity : Activity() {
+    private val store by lazy { SessionStore(applicationContext) }
     private lateinit var state: LoginState
     private val api = InnerServer()
     private val deadline = Runnable { render() }
@@ -214,9 +223,9 @@ class MainActivity : Activity() {
         super.onCreate(savedInstanceState)
         val cutoff = System.currentTimeMillis() - Duration.ofDays(1).toMillis()
         java.io.File(cacheDir, "captures").listFiles()?.filter { it.lastModified() < cutoff }?.forEach { it.delete() }
-        state = lastNonConfigurationInstance as? LoginState ?: LoginState().apply {
+        state = lastNonConfigurationInstance as? LoginState ?: LoginState(store).apply {
             address = getPreferences(MODE_PRIVATE).getString("server", "") ?: ""
-            session = NotificationService.current
+            session = NotificationService.current ?: store.load()
         }
         findViewById<View>(android.R.id.content).setOnApplyWindowInsetsListener { view, insets ->
             @Suppress("DEPRECATION")
@@ -338,11 +347,12 @@ class MainActivity : Activity() {
             textSize = 24f
             setTextColor(0xffc4c6ff.toInt())
         })
+        feedback(state.message)
         if (state.section != R.string.chats) action(R.string.chats) { navigate(R.string.chats) }
         when (state.section) {
             R.string.settings -> {
                 action(R.string.language) { language() }
-                label(getString(R.string.alert_hint), 15f)
+                feedback(R.string.alert_hint)
                 if (NotificationService.current === current) {
                     action(R.string.stop_alerts) {
                         getPreferences(MODE_PRIVATE).edit().remove(preference(current)).apply()
@@ -362,7 +372,7 @@ class MainActivity : Activity() {
                     action(R.string.link_device) { openConversation(current, null, devices = true) }
                 }
                 if (!state.loaded) state.load(api, current)
-                if (state.fetching) label(getString(R.string.loading), 16f)
+                if (state.fetching) feedback(R.string.loading)
                 else {
                     action(R.string.refresh) { state.load(api, current); render() }
                     if (state.rows.isEmpty() && state.message == 0) {
@@ -371,7 +381,7 @@ class MainActivity : Activity() {
                             R.string.devices -> R.string.empty_devices
                             else -> R.string.empty_chats
                         }
-                        label(getString(empty), 16f)
+                        feedback(empty)
                     }
                 }
                 for (row in state.rows) {
@@ -421,7 +431,15 @@ class MainActivity : Activity() {
                 }
             }
         }
-        if (state.message != 0) label(getString(state.message), 16f)
+    }
+
+    private fun feedback(message: Int) {
+        if (message == 0) return
+        label(getString(message), 16f).apply {
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+            setTextColor(Feedback.category(message).color)
+            setPadding(0, dp(8), 0, dp(8))
+        }
     }
 
     private fun render() {
@@ -430,6 +448,7 @@ class MainActivity : Activity() {
         if (session != null) {
             val remaining = Duration.between(Instant.now(), session.expires).toMillis()
             if (remaining <= 0) {
+                store.clear()
                 state.session = null
                 state.navigate(R.string.chats)
                 state.message = R.string.expired
@@ -465,9 +484,24 @@ class MainActivity : Activity() {
             address.hint = "https://…"
             login = field(R.string.login, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, state.login)
             val password = field(R.string.password, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, "")
-            password.imeOptions = EditorInfo.IME_ACTION_GO
+            val secretType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
+            val confirmation = if (state.setup) field(R.string.confirm_password, secretType, "") else null
+            val invitation = if (state.setup) field(R.string.invitation, secretType, "") else null
+            if (state.setup) {
+                feedback(R.string.password_rules)
+            } else {
+                column.addView(CheckBox(this).apply {
+                    setText(R.string.remember)
+                    isChecked = state.remember
+                    isEnabled = !state.busy
+                    setOnCheckedChangeListener { _, checked -> state.remember = checked }
+                })
+            }
+            feedback(if (state.busy) R.string.busy else state.message)
+            val lastInput = invitation ?: password
+            lastInput.imeOptions = EditorInfo.IME_ACTION_GO
             val submit = Button(this).apply {
-                setText(R.string.sign_in)
+                setText(if (state.setup) R.string.save_password else R.string.sign_in)
                 isEnabled = !state.busy
                 setOnClickListener {
                     val origin = try { serverOrigin(address.text.toString()) } catch (_: Exception) {
@@ -483,18 +517,50 @@ class MainActivity : Activity() {
                         missing.requestFocus()
                         return@setOnClickListener
                     }
+                    val code = invitation?.text?.toString()?.trim()
+                    if (confirmation != null && invitation != null && code != null) {
+                        if (secret.codePointCount(0, secret.length) < 15 || secret.toByteArray().size > 72) {
+                            password.error = getString(R.string.password_rules)
+                            password.requestFocus()
+                            return@setOnClickListener
+                        }
+                        if (secret != confirmation.text.toString()) {
+                            confirmation.error = getString(R.string.mismatch)
+                            confirmation.requestFocus()
+                            return@setOnClickListener
+                        }
+                        if (runCatching { enrollmentCode(origin, code) }.isFailure) {
+                            invitation.error = getString(R.string.invalid_invitation)
+                            invitation.requestFocus()
+                            return@setOnClickListener
+                        }
+                    }
                     state.address = origin
                     state.login = user
                     password.text.clear()
-                    state.request { api.signIn(origin, user, secret) }
+                    val remember = state.remember
+                    state.request {
+                        if (code == null) api.signIn(origin, user, secret, remember)
+                        else {
+                            api.setup(origin, user, secret, code)
+                            null
+                        }
+                    }
                 }
                 column.addView(this)
             }
-            password.setOnEditorActionListener { _, action, _ ->
+            lastInput.setOnEditorActionListener { _, action, _ ->
                 action == EditorInfo.IME_ACTION_GO && submit.isEnabled && submit.performClick()
             }
+            action(if (state.setup) R.string.sign_in else R.string.first_login) {
+                state.address = address.text.toString()
+                state.login = login.text.toString()
+                state.message = 0
+                state.setup = !state.setup
+                state.remember = false
+                render()
+            }
+            if (state.message == R.string.password_saved) password.requestFocus()
         }
-        val message = if (state.busy) R.string.busy else state.message
-        if (message != 0) label(getString(message), 16f).accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
     }
 }

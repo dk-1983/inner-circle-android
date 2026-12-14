@@ -57,4 +57,15 @@
     <string name="take_photo">Take photo</string>
     <string name="choose_file">Choose file</string>
     <string name="capture_failed">Camera unavailable. Check camera permissions.</string>
+    <string name="remember">Remember me for 30 days</string>
+    <string name="first_login">First sign-in with invitation</string>
+    <string name="confirm_password">Confirm password</string>
+    <string name="invitation">Registration code or invitation link</string>
+    <string name="save_password">Set password</string>
+    <string name="password_rules">Use at least 15 characters and at most 72 UTF-8 bytes.</string>
+    <string name="mismatch">Passwords do not match.</string>
+    <string name="invalid_invitation">Check the server, username and invitation. The code may have expired or already been used.</string>
+    <string name="already_setup">Username taken or password already set. Try signing in.</string>
+    <string name="password_saved">Password saved. Enter your new password to sign in.</string>
+    <string name="save_failed">Signed in for this session only. Unable to save sign-in.</string>
 </resources>
