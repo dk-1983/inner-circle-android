@@ -37,6 +37,7 @@
     <string name="missed">Пропущен</string>
     <string name="ringing">Идёт вызов</string>
     <string name="loading">Загрузка…</string>
+    <string name="approval_required">Нужно подтвердить устройство. Нажмите «Обновить», чтобы проверить доступ или снова открыть подтверждение.</string>
     <string name="open_messenger">Открыть мессенджер</string>
     <string name="link_device">Подключить устройство по QR-коду или ссылке</string>
     <string name="start_alerts">Включить фоновые уведомления</string>

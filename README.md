@@ -10,6 +10,10 @@ On an updated server, **Remember me for 30 days** saves the expiring session enc
 
 ## Link a device
 
+### Device approval (2026.12.6)
+
+New and restored sessions check `GET /api/v1/session` before loading native lists or starting alerts. Pending sessions open the server's secure approval screen for SMS bootstrap or approval from the primary device. After approval, press Back to recheck access and return to the native list. Back while pending offers Refresh or Sign out. Servers without a primary role keep the original flow.
+
 Sign in to the same account on both devices. Choose **Devices → Link a device via QR code or link**. On a trusted device, scan the new device’s request and approve it. Alternatively, generate a link on the trusted device and scan it on the new one. You can paste the link if the camera is unavailable. Scanning requires a server with the Devices QR scanner. The embedded web client decodes camera frames locally.
 
 ## Notifications, camera and microphone

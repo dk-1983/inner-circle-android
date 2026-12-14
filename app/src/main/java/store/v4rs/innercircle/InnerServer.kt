@@ -108,6 +108,15 @@ internal class InnerServer(
         }
     }
 
+    fun requiresApproval(session: Session): Boolean {
+        val info = JSONObject(read(session, "/api/v1/session"))
+        return when (info.optString("primaryRole")) {
+            "", "linked", "primary" -> false
+            "pending" -> true
+            else -> throw IOException("Unsupported device role")
+        }
+    }
+
     fun list(session: Session, section: Int): List<JSONObject> {
         val rows = linkedMapOf<String, JSONObject>()
         val path = when (section) {

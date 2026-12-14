@@ -33,6 +33,44 @@ private class LoginState(private val store: SessionStore) {
     var loaded = false
     var fetching = false
     var generation = 0
+    var admitted: Session? = null
+    var checking = false
+    var approvalScreen = false
+    var gateMessage = 0
+
+    fun checkAccess(api: InnerServer, current: Session, openPending: Boolean = true) {
+        if (checking || busy) return
+        checking = true
+        gateMessage = 0
+        thread {
+            val result = try {
+                if (api.requiresApproval(current)) R.string.approval_required else 0
+            } catch (e: HttpFailure) {
+                if (e.status == 401) R.string.expired else R.string.failed
+            } catch (_: IOException) {
+                R.string.network
+            } catch (_: Exception) {
+                R.string.failed
+            }
+            handler.post {
+                checking = false
+                if (session === current) {
+                    gateMessage = result
+                    when (result) {
+                        0 -> admitted = current
+                        R.string.approval_required -> approvalScreen = openPending
+                        R.string.expired -> {
+                            store.clear()
+                            session = null
+                            navigate(R.string.chats)
+                            message = result
+                        }
+                    }
+                }
+                changed?.invoke()
+            }
+        }
+    }
 
     fun navigate(target: Int) {
         generation++
@@ -103,6 +141,9 @@ private class LoginState(private val store: SessionStore) {
             handler.post {
                 if (error == 0) {
                     session = result
+                    admitted = null
+                    approvalScreen = false
+                    gateMessage = 0
                     navigate(R.string.chats)
                     if (setup) warning = R.string.password_saved
                     setup = false
@@ -298,6 +339,9 @@ class MainActivity : Activity() {
     override fun onBackPressed() {
         if (conversation != null) {
             closeConversation()
+            if (state.gateMessage == R.string.approval_required) {
+                state.checkAccess(api, state.session ?: return, openPending = false)
+            }
             navigate(R.string.chats)
         } else if (state.session != null && state.section != R.string.chats) navigate(R.string.chats)
         else super.onBackPressed()
@@ -450,6 +494,7 @@ class MainActivity : Activity() {
             if (remaining <= 0) {
                 store.clear()
                 state.session = null
+                state.admitted = null
                 state.navigate(R.string.chats)
                 state.message = R.string.expired
             } else state.handler.postDelayed(deadline, remaining)
@@ -468,6 +513,21 @@ class MainActivity : Activity() {
         val current = state.session
         if (current != null) {
             getPreferences(MODE_PRIVATE).edit().putString("server", current.origin).apply()
+            if (state.admitted !== current) {
+                if (state.approvalScreen) {
+                    state.approvalScreen = false
+                    openConversation(current, null)
+                    return
+                }
+                if (state.gateMessage == 0) state.checkAccess(api, current)
+                feedback(if (state.checking) R.string.loading else state.gateMessage)
+                if (!state.checking) {
+                    action(R.string.refresh) { state.checkAccess(api, current); render() }
+                    action(R.string.sign_out) { state.request { api.signOut(current); null } }
+                    if (state.message != 0) feedback(state.message)
+                }
+                return
+            }
             if (getPreferences(MODE_PRIVATE).getBoolean(preference(current), false) &&
                 (Build.VERSION.SDK_INT < 33 || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
                     android.content.pm.PackageManager.PERMISSION_GRANTED)) {

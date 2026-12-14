@@ -120,6 +120,21 @@ class InnerServerTest {
         assertEquals("Bearer $token", logout.getRequestProperty("Authorization"))
     }
 
+    @Test fun checksDeviceApprovalBeforeOpeningNativeSections() {
+        val current = Session("https://inner.example", "test", "b".repeat(64), java.time.Instant.MAX)
+        for (role in listOf("", "primary", "linked", "pending")) {
+            val api = InnerServer { url ->
+                assertEquals("/api/v1/session", url.path)
+                Response(url, 200, if (role.isEmpty()) "{}" else """{"primaryRole":"$role"}""")
+            }
+            assertEquals(role == "pending", api.requiresApproval(current))
+        }
+        val expired = InnerServer { Response(it, 401, "") }
+        assertEquals(401, assertThrows(HttpFailure::class.java) {
+            expired.requiresApproval(current)
+        }.status)
+    }
+
     @Test fun listsOnlyTheCurrentSessionAcrossPages() {
         val token = "b".repeat(64)
         val current = Session("https://inner.example", "friend", token, java.time.Instant.MAX)
