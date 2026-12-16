@@ -165,7 +165,8 @@ class MainActivity : Activity() {
     private var conversation: ConversationView? = null
     private fun openConversation(current: Session, id: String?, devices: Boolean = false) {
         val screen = ConversationView(this, current.origin, current.token, id, devices,
-            getSharedPreferences("interface", MODE_PRIVATE).getString("language", "") ?: "")
+            getSharedPreferences("interface", MODE_PRIVATE).getString("language", "") ?: "",
+            onAlerts = if (state.admitted === current) ({ showAlertSettings(current) }) else null)
         conversation = screen
         setContentView(screen)
     }
@@ -195,6 +196,7 @@ class MainActivity : Activity() {
     }
 
     private fun closeConversation() {
+        alertsDialog?.dismiss()
         val screen = conversation ?: return
         conversation = null
         (screen.parent as? android.view.ViewGroup)?.removeView(screen)
@@ -212,9 +214,13 @@ class MainActivity : Activity() {
             return
         }
         if (requestCode == 102) {
-            if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
-                state.session?.let { enableAlerts(it) }
-            } else Toast.makeText(this, R.string.notifications_denied, Toast.LENGTH_LONG).show()
+            val requested = pendingAlerts
+            pendingAlerts = null
+            if (requested != null && requested === state.session && requested === state.admitted) {
+                if (grantResults.firstOrNull() == android.content.pm.PackageManager.PERMISSION_GRANTED) {
+                    enableAlerts(requested)
+                } else refreshAlerts()
+            }
             return
         }
         if (requestCode == ConversationView.MEDIA_REQUEST) {
@@ -233,15 +239,74 @@ class MainActivity : Activity() {
 
     private fun preference(session: Session) = "alerts:" + session.origin + "/" + session.login
 
+    private var pendingAlerts: Session? = null
+    private var alertsDialog: android.app.AlertDialog? = null
+    private var alertsPanel: LinearLayout? = null
+
+    private fun notificationsAllowed() =
+        getSystemService(android.app.NotificationManager::class.java).areNotificationsEnabled()
+
+    private fun showAlertSettings(current: Session) {
+        if (current !== state.session || current !== state.admitted || alertsDialog != null) return
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(0xff191a21.toInt())
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        alertsPanel = panel
+        renderAlerts(panel, current)
+        alertsDialog = android.app.AlertDialog.Builder(this).setTitle(R.string.alert_settings)
+            .setView(ScrollView(this).apply { addView(panel) })
+            .setNegativeButton(android.R.string.closeButtonLabel, null)
+            .setOnDismissListener { alertsDialog = null; alertsPanel = null }.show()
+    }
+
+    private fun refreshAlerts() {
+        val current = state.session ?: return
+        if (current !== state.admitted) return
+        alertsPanel?.let { renderAlerts(it, current) } ?: run {
+            if (state.section == R.string.settings && conversation == null) render()
+        }
+    }
+
+    private fun renderAlerts(panel: LinearLayout, current: Session) {
+        panel.removeAllViews()
+        val running = NotificationService.current === current
+        val allowed = notificationsAllowed()
+        feedback(R.string.alert_hint, panel)
+        if (!allowed) feedback(R.string.notifications_denied, panel)
+        else if (running) feedback(R.string.alerts_on, panel)
+        if (running) {
+            action(R.string.stop_alerts, panel) {
+                getPreferences(MODE_PRIVATE).edit().remove(preference(current)).apply()
+                NotificationService.stop(this)
+                refreshAlerts()
+            }
+        } else if (allowed || Build.VERSION.SDK_INT >= 33) {
+            action(R.string.start_alerts, panel) { enableAlerts(current) }
+        }
+        action(R.string.system_alerts, panel) {
+            val target = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
+                .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+            if (runCatching { startActivity(target) }.isFailure) {
+                runCatching { startActivity(Intent(android.provider.Settings.ACTION_APPLICATION_DETAILS_SETTINGS,
+                    android.net.Uri.parse("package:$packageName"))) }
+            }
+        }
+    }
+
     private fun enableAlerts(session: Session) {
+        if (state.session !== session || state.admitted !== session || !session.expires.isAfter(Instant.now())) return
         if (Build.VERSION.SDK_INT >= 33 && checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS)
             != android.content.pm.PackageManager.PERMISSION_GRANTED) {
+            pendingAlerts = session
             requestPermissions(arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), 102)
             return
         }
+        if (!notificationsAllowed()) return refreshAlerts()
         getPreferences(MODE_PRIVATE).edit().putBoolean(preference(session), true).apply()
         NotificationService.start(this, session)
-        render()
+        refreshAlerts()
     }
 
     private fun openAlert(intent: Intent) {
@@ -306,6 +371,7 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (state.session?.expires?.isAfter(Instant.now()) == false) render()
+        else refreshAlerts()
     }
 
     @Deprecated("Framework Activity retention")
@@ -325,10 +391,10 @@ class MainActivity : Activity() {
     }
 
     private fun dp(value: Int) = (value * resources.displayMetrics.density).toInt()
-    private fun label(value: String, size: Float): TextView = TextView(this).apply {
+    private fun label(value: String, size: Float, target: LinearLayout = column): TextView = TextView(this).apply {
         text = value
         textSize = size
-        column.addView(this)
+        target.addView(this)
     }
 
     private fun field(name: Int, type: Int, value: String): EditText {
@@ -345,8 +411,8 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun action(title: Int, click: () -> Unit) {
-        column.addView(Button(this).apply {
+    private fun action(title: Int, target: LinearLayout = column, click: () -> Unit) {
+        target.addView(Button(this).apply {
             setText(title)
             isAllCaps = false
             isEnabled = !state.busy
@@ -420,14 +486,9 @@ class MainActivity : Activity() {
         when (state.section) {
             R.string.settings -> {
                 action(R.string.language) { language() }
-                feedback(R.string.alert_hint)
-                if (NotificationService.current === current) {
-                    action(R.string.stop_alerts) {
-                        getPreferences(MODE_PRIVATE).edit().remove(preference(current)).apply()
-                        NotificationService.stop(this)
-                        render()
-                    }
-                } else action(R.string.start_alerts) { enableAlerts(current) }
+                val panel = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+                column.addView(panel)
+                renderAlerts(panel, current)
             }
             R.string.about -> {
                 label(getString(R.string.app_name), 20f)
@@ -501,9 +562,9 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun feedback(message: Int) {
+    private fun feedback(message: Int, target: LinearLayout = column) {
         if (message == 0) return
-        label(getString(message), 16f).apply {
+        label(getString(message), 16f, target).apply {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setTextColor(Feedback.category(message).color)
             setPadding(0, dp(8), 0, dp(8))
@@ -553,8 +614,7 @@ class MainActivity : Activity() {
                 return
             }
             if (getPreferences(MODE_PRIVATE).getBoolean(preference(current), false) &&
-                (Build.VERSION.SDK_INT < 33 || checkSelfPermission(android.Manifest.permission.POST_NOTIFICATIONS) ==
-                    android.content.pm.PackageManager.PERMISSION_GRANTED)) {
+                notificationsAllowed()) {
                 NotificationService.start(this, current)
             }
             renderSection(current)

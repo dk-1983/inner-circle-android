@@ -44,7 +44,10 @@
     <string name="start_alerts">Enable background notifications</string>
     <string name="stop_alerts">Stop background notifications</string>
     <string name="alert_hint">Keep a direct connection to your Inner server during this session. Android displays an ongoing notification. This uses battery and mobile data.</string>
-    <string name="notifications_denied">Allow notifications in Android settings.</string>
+    <string name="alert_settings">Background notifications</string>
+    <string name="system_alerts">Android notification settings</string>
+    <string name="alerts_on">Background service enabled. Check message and call channels in Android settings.</string>
+    <string name="notifications_denied">Notifications are blocked. If no permission prompt appears, allow notifications in Android settings, then return and enable the service.</string>
     <string name="connection">Background connection</string>
     <string name="connecting">Connecting to Inner…</string>
     <string name="listening">Listening for messages and calls</string>

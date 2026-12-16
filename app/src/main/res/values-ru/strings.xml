@@ -43,7 +43,10 @@
     <string name="start_alerts">Включить фоновые уведомления</string>
     <string name="stop_alerts">Отключить фоновые уведомления</string>
     <string name="alert_hint">Прямое соединение с вашим сервером Inner на время сеанса. Android покажет постоянное уведомление. Служба расходует заряд и мобильный трафик.</string>
-    <string name="notifications_denied">Разрешите уведомления в настройках Android.</string>
+    <string name="alert_settings">Фоновые уведомления</string>
+    <string name="system_alerts">Настройки уведомлений Android</string>
+    <string name="alerts_on">Фоновая служба включена. Каналы сообщений и звонков можно проверить в настройках Android.</string>
+    <string name="notifications_denied">Уведомления запрещены. Если запрос не появляется, разрешите уведомления в настройках Android, вернитесь и включите службу.</string>
     <string name="connection">Фоновое соединение</string>
     <string name="connecting">Подключение к Inner…</string>
     <string name="listening">Ожидание сообщений и звонков</string>

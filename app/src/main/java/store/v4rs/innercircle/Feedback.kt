@@ -8,7 +8,8 @@ internal enum class Feedback(val color: Int) {
 
     companion object {
         fun category(message: Int) = when (message) {
-            R.string.password_saved -> SUCCESS
+            R.string.alerts_on, R.string.password_saved -> SUCCESS
+            R.string.notifications_denied -> WARNING
             R.string.expired, R.string.save_failed, R.string.rate, R.string.approval_required -> WARNING
             R.string.busy, R.string.loading, R.string.password_rules, R.string.alert_hint,
             R.string.empty_calls, R.string.empty_devices, R.string.empty_chats -> INFO

@@ -37,6 +37,7 @@ internal class ConversationView(
     requestedChat: String?,
     devices: Boolean,
     language: String,
+    private val onAlerts: (() -> Unit)? = null,
     private val onRecovery: ((String?) -> Unit)? = null
 ) : WebView(activity) {
     companion object {
@@ -160,6 +161,7 @@ internal class ConversationView(
         val origin = sessionOrigin
         val id = requestedChat?.let { UUID.fromString(it).toString() }
         settings.javaScriptEnabled = true
+        if (onAlerts != null) settings.userAgentString += " InnerCircleAndroid/1"
         settings.domStorageEnabled = true
         // Remote WebRTC tracks and the camera preview arrive after the initiating tap.
         settings.mediaPlaybackRequiresUserGesture = false
@@ -218,6 +220,12 @@ internal class ConversationView(
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
                 if (runCatching { serverOrigin(URI(url.scheme, url.encodedAuthority, null, null, null).toString()) }.getOrNull() != origin) return true
+                if (url.path == "/" && url.query == "notifications=native") {
+                    if (canOpenAlerts(origin, url.toString(), request.isForMainFrame, request.hasGesture())) {
+                        post { if (isAttachedToWindow) onAlerts?.invoke() }
+                    }
+                    return true
+                }
                 if (onRecovery != null && request.isForMainFrame && url.path == "/" &&
                     (url.query == "recovered" || url.query == "recovery-closed")) {
                     val login = if (url.query == "recovered") url.fragment?.takeIf {

@@ -16,8 +16,8 @@ android {
         applicationId = "store.v4rs.innercircle"
         minSdk = 26
         targetSdk = 35
-        versionCode = 7
-        versionName = "2026.12.7"
+        versionCode = 8
+        versionName = "2026.12.8"
     }
     buildFeatures { buildConfig = true }
 }
