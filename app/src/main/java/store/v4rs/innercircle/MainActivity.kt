@@ -257,7 +257,7 @@ class MainActivity : Activity() {
         renderAlerts(panel, current)
         alertsDialog = android.app.AlertDialog.Builder(this).setTitle(R.string.alert_settings)
             .setView(ScrollView(this).apply { addView(panel) })
-            .setNegativeButton(android.R.string.closeButtonLabel, null)
+            .setNegativeButton(android.R.string.cancel, null)
             .setOnDismissListener { alertsDialog = null; alertsPanel = null }.show()
     }
 
