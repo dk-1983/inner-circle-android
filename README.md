@@ -25,3 +25,7 @@ In Open messenger, use the attachment or profile picture control to take a photo
 ## Build
 
 Open the repository root in Android Studio and sync Gradle. Use JDK 17 and Android SDK Platform 35. To build a debug APK on Windows, run `gradlew.bat assembleDebug`. On Linux or macOS, run `./gradlew assembleDebug`. The output is `app/build/outputs/apk/debug/app-debug.apk`.
+
+### Password recovery (2026.12.7)
+
+Enter your HTTPS server and tap **Forgot password?**. Server 2026.12.5 or later presents recovery inside the app. Request an email link or SMS code, or paste the administrator link for this server. After saving, check that the native sign-in form shows the recovered username, a confirmation and a blank password field. Back cancels the flow. Test with both an expired code and a fresh link. No recovery token is passed to the native activity.

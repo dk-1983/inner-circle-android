@@ -69,4 +69,5 @@
     <string name="already_setup">Username taken or password already set. Try signing in.</string>
     <string name="password_saved">Password saved. Enter your new password to sign in.</string>
     <string name="save_failed">Signed in for this session only. Unable to save sign-in.</string>
+    <string name="forgot_password">Forgot password?</string>
 </resources>

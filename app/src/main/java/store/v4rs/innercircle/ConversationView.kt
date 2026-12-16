@@ -32,10 +32,12 @@ internal fun mediaPermissions(resources: Array<out String>): List<String> = reso
 @SuppressLint("SetJavaScriptEnabled")
 internal class ConversationView(
     private val activity: Activity,
-    session: Session,
+    private val sessionOrigin: String,
+    sessionToken: String?,
     requestedChat: String?,
     devices: Boolean,
-    language: String
+    language: String,
+    private val onRecovery: ((String?) -> Unit)? = null
 ) : WebView(activity) {
     companion object {
         const val MEDIA_REQUEST = 101
@@ -124,7 +126,7 @@ internal class ConversationView(
             .show()
     }
 
-    private val sessionOrigin = session.origin
+
 
     fun closeMedia() {
         while (mediaQueue.isNotEmpty()) mediaQueue.removeFirst().deny()
@@ -155,7 +157,7 @@ internal class ConversationView(
     }
 
     init {
-        val origin = session.origin
+        val origin = sessionOrigin
         val id = requestedChat?.let { UUID.fromString(it).toString() }
         settings.javaScriptEnabled = true
         settings.domStorageEnabled = true
@@ -215,7 +217,16 @@ internal class ConversationView(
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
-                return runCatching { serverOrigin(URI(url.scheme, url.encodedAuthority, null, null, null).toString()) }.getOrNull() != origin
+                if (runCatching { serverOrigin(URI(url.scheme, url.encodedAuthority, null, null, null).toString()) }.getOrNull() != origin) return true
+                if (onRecovery != null && request.isForMainFrame && url.path == "/" &&
+                    (url.query == "recovered" || url.query == "recovery-closed")) {
+                    val login = if (url.query == "recovered") url.fragment?.takeIf {
+                        it.matches(Regex("[a-z0-9][a-z0-9_.-]{2,31}"))
+                    } else null
+                    post { onRecovery.invoke(login) }
+                    return true
+                }
+                return false
             }
 
             override fun onPageFinished(view: WebView, url: String) {
@@ -243,12 +254,15 @@ internal class ConversationView(
         }
         // Seed sessionStorage on the trusted HTTPS origin. No credentials in the URL or native JS bridge.
         val lang = JSONObject.quote(language.takeIf { it == "en" || it == "ru" } ?: "")
+        val credentials = if (sessionToken == null) "" else
+            "sessionStorage.setItem('inner-circle-session', ${JSONObject.quote(sessionToken)});"
+        val target = if (onRecovery != null) "/?recover=native" else "/"
         val bootstrap = """<!doctype html><meta charset="utf-8"><script>
-            sessionStorage.setItem('inner-circle-session', ${JSONObject.quote(session.token)});
+            $credentials
             if ($lang) localStorage.setItem('inner-circle-language',$lang);
             else localStorage.removeItem('inner-circle-language');
             if ($devices) sessionStorage.setItem('inner-circle-open-devices', '1');
-            location.replace('/');
+            location.replace('$target');
             </script>"""
         loadDataWithBaseURL("$origin/", bootstrap, "text/html", "UTF-8", null)
     }

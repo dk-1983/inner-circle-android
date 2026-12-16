@@ -164,8 +164,32 @@ class MainActivity : Activity() {
     private val deadline = Runnable { render() }
     private var conversation: ConversationView? = null
     private fun openConversation(current: Session, id: String?, devices: Boolean = false) {
-        val screen = ConversationView(this, current, id, devices,
+        val screen = ConversationView(this, current.origin, current.token, id, devices,
             getSharedPreferences("interface", MODE_PRIVATE).getString("language", "") ?: "")
+        conversation = screen
+        setContentView(screen)
+    }
+
+    private fun recoverPassword() {
+        val origin = runCatching { serverOrigin(address.text.toString()) }.getOrElse {
+            address.error = getString(R.string.address_error)
+            address.requestFocus()
+            return
+        }
+        state.address = origin
+        state.login = login.text.toString()
+        state.message = 0
+        val language = getSharedPreferences("interface", MODE_PRIVATE).getString("language", "") ?: ""
+        val screen = ConversationView(this, origin, null, null, false, language) { recovered ->
+            if (!isDestroyed && state.session == null) {
+                closeConversation()
+                if (recovered != null) {
+                    state.login = recovered
+                    state.message = R.string.password_saved
+                }
+                render()
+            }
+        }
         conversation = screen
         setContentView(screen)
     }
@@ -612,6 +636,7 @@ class MainActivity : Activity() {
             lastInput.setOnEditorActionListener { _, action, _ ->
                 action == EditorInfo.IME_ACTION_GO && submit.isEnabled && submit.performClick()
             }
+            if (!state.setup) action(R.string.forgot_password) { recoverPassword() }
             action(if (state.setup) R.string.sign_in else R.string.first_login) {
                 state.address = address.text.toString()
                 state.login = login.text.toString()
