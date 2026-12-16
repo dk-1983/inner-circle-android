@@ -161,6 +161,7 @@ internal class ConversationView(
         val origin = sessionOrigin
         val id = requestedChat?.let { UUID.fromString(it).toString() }
         settings.javaScriptEnabled = true
+        if (onRecovery == null) MobileProof.attach(this, origin)
         if (onAlerts != null) settings.userAgentString += " InnerCircleAndroid/1"
         settings.domStorageEnabled = true
         // Remote WebRTC tracks and the camera preview arrive after the initiating tap.

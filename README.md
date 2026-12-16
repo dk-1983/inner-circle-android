@@ -12,6 +12,8 @@ On an updated server, **Remember me for 30 days** saves the expiring session enc
 
 ### Device approval (2026.12.6)
 
+Android 2026.12.9 adds Android Key Attestation for a server requesting a mobile primary. Only the selected HTTPS origin in the main frame can request proof. The app signs a login-bound challenge with a temporary Android Keystore key. Unsupported devices can still request linked access. A debug APK is for transition tests only. For production set INNER_KEYSTORE (absolute path), INNER_STORE_PASSWORD, INNER_KEY_ALIAS and INNER_KEY_PASSWORD in a private environment, then run ./gradlew assembleRelease. Register the SHA-256 digest of the APK signing certificate on the server. Keep the signing identity stable. Do not uninstall a previous build holding the only chat keys to change signatures.
+
 New and restored sessions check `GET /api/v1/session` before loading native lists or starting alerts. Pending sessions open the server's secure approval screen for SMS bootstrap or approval from the primary device. After approval, press Back to recheck access and return to the native list. Back while pending offers Refresh or Sign out. Servers without a primary role keep the original flow.
 
 Sign in to the same account on both devices. Choose **Devices → Link a device via QR code or link**. On a trusted device, scan the new device’s request and approve it. Alternatively, generate a link on the trusted device and scan it on the new one. You can paste the link if the camera is unavailable. Scanning requires a server with the Devices QR scanner. The embedded web client decodes camera frames locally.

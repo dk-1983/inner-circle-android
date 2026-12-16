@@ -16,14 +16,25 @@ android {
         applicationId = "store.v4rs.innercircle"
         minSdk = 26
         targetSdk = 35
-        versionCode = 8
-        versionName = "2026.12.8"
+        versionCode = 9
+        versionName = "2026.12.9"
+    }
+    val signingFile = System.getenv("INNER_KEYSTORE")
+    if (!signingFile.isNullOrBlank()) {
+        val production = signingConfigs.create("production") {
+            storeFile = file(signingFile)
+            storePassword = System.getenv("INNER_STORE_PASSWORD")
+            keyAlias = System.getenv("INNER_KEY_ALIAS")
+            keyPassword = System.getenv("INNER_KEY_PASSWORD")
+        }
+        buildTypes.getByName("release").signingConfig = production
     }
     buildFeatures { buildConfig = true }
 }
 kotlin { jvmToolchain(17) }
 
 dependencies {
+    implementation("androidx.webkit:webkit:1.12.1")
     implementation("androidx.core:core:1.15.0")
     testImplementation("junit:junit:4.13.2")
     testImplementation("org.json:json:20240303")
