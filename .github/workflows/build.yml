@@ -26,9 +26,9 @@ jobs:
           if grep -q '^application-debuggable' "$RUNNER_TEMP/release-info"; then exit 1; fi
           "$aapt" dump badging app/build/outputs/apk/debug/app-debug.apk > "$RUNNER_TEMP/debug-info"
           grep -F "package: name='store.v4rs.innercircle.debug'" "$RUNNER_TEMP/debug-info"
-          unzip -Z1 "$apk" > "$RUNNER_TEMP/entries"
-          for icon in drawable/ic_brand drawable/ic_notification mipmap-anydpi-v26/ic_launcher mipmap-anydpi-v33/ic_launcher; do
-            grep -Fx "res/$icon.xml" "$RUNNER_TEMP/entries"
+          "$aapt" dump resources "$apk" > "$RUNNER_TEMP/entries"
+          for icon in drawable/ic_brand drawable/ic_notification mipmap/ic_launcher; do
+            grep -F ":$icon:" "$RUNNER_TEMP/entries"
           done
       - uses: actions/upload-artifact@v4
         with:
