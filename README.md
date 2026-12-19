@@ -2,6 +2,14 @@
 
 # Inner Circle for Android
 
+## Android updates from 2026.12.11
+
+Install the signed APK from Releases. Keep the existing app and its data when updating. Each release must increase versionCode and retain the same signing certificate and package (store.v4rs.innercircle). Debug builds now use a separate package (store.v4rs.innercircle.debug) and cannot serve as the attested primary app.
+
+**Migrating from earlier debug builds:** Android rejects an update signed with a different certificate. Before uninstalling anything, link another device in Devices and verify that it can read old messages. Keep that device connected and check access to primary-device approval. If the phone is your only working copy, stop here. After installing the signed release, link it from the trusted device and verify your history before removing any backup.
+
+CI runs unit tests and checks both package identities. Its unsigned release artifact is for the maintainer only. Never distribute debug builds as updates.
+
 ## Share to Inner Circle
 
 With server 2026.12.21 and a signed-in, approved device, choose Inner Circle from Android Share. Review the destination, file names and sizes, edit the caption and tap Send. Text and links up to 4,000 characters and up to ten non-empty content streams with a known size of at most 2,000,000,000 bytes each are supported. Each attachment is a separate encrypted message. The first carries the caption.

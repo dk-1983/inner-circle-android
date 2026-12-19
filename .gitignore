@@ -16,3 +16,6 @@ keystore.properties
 .env.*
 .DS_Store
 Thumbs.db
+*.p12
+*.pfx
+*.idsig
