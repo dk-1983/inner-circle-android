@@ -59,7 +59,7 @@ class NotificationService : Service() {
 
     private fun connection(text: Int): Notification =
         Notification.Builder(this, CONNECTION).setContentTitle(getString(R.string.app_name))
-            .setContentText(getString(text)).setSmallIcon(R.drawable.ic_devices)
+            .setContentText(getString(text)).setSmallIcon(R.drawable.ic_notification)
             .setContentIntent(open(null)).setOnlyAlertOnce(true).setOngoing(true).build()
 
     private fun updateStatus(text: Int) {
@@ -74,7 +74,7 @@ class NotificationService : Service() {
         for (event in events - displayed) {
             val call = event.kind == "call"
             val notification = Notification.Builder(this, if (call) CALLS else MESSAGES)
-                .setSmallIcon(if (call) R.drawable.ic_calls else R.drawable.ic_profile)
+                .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(getString(R.string.app_name))
                 .setContentText(getString(if (call) R.string.call_alert else R.string.message_alert))
                 .setContentIntent(open(event)).setAutoCancel(true)

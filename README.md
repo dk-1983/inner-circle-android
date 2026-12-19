@@ -2,6 +2,8 @@
 
 # Inner Circle for Android
 
+The launcher uses the two-ring Inner Circle mark with a themed layer on Android 13 and later. The background service, messages and incoming calls use its monochrome variant. To check it, enable background notifications and compare the status bar and notification shade with the launcher icon.
+
 Android client for Inner Circle, a self-hosted messenger with encrypted chats and voice and video calls.
 
 Enter your Inner HTTPS hostname and optional port. Choose **First sign-in with invitation** to paste a registration code or the complete invitation from that server. Set and confirm your password. Once it is saved, the sign-in form retains your username. Enter the new password to open your chat list.

@@ -17,6 +17,13 @@ jobs:
           distribution: temurin
           java-version: '17'
       - run: ./gradlew --no-daemon testDebugUnitTest assembleDebug
+      - name: Check packaged launcher and status icons
+        run: |
+          apk=app/build/outputs/apk/debug/app-debug.apk
+          unzip -Z1 "$apk" > "$RUNNER_TEMP/entries"
+          for icon in drawable/ic_brand drawable/ic_notification mipmap-anydpi-v26/ic_launcher mipmap-anydpi-v33/ic_launcher; do
+            grep -Fx "res/$icon.xml" "$RUNNER_TEMP/entries"
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: inner-circle-android-debug
