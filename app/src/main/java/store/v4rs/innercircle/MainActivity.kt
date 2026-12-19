@@ -158,6 +158,10 @@ private class LoginState(private val store: SessionStore) {
 }
 
 class MainActivity : Activity() {
+    companion object {
+        internal var sharingSession = java.lang.ref.WeakReference<Session>(null)
+            private set
+    }
     private val store by lazy { SessionStore(applicationContext) }
     private lateinit var state: LoginState
     private val api = InnerServer()
@@ -584,6 +588,7 @@ class MainActivity : Activity() {
     private fun render() {
         state.handler.removeCallbacks(deadline)
         val session = state.session
+        sharingSession = java.lang.ref.WeakReference(session?.takeIf { it === state.admitted })
         if (session != null) {
             val remaining = Duration.between(Instant.now(), session.expires).toMillis()
             if (remaining <= 0) {

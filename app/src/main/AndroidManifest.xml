@@ -18,6 +18,17 @@
             <meta-data android:name="android.support.FILE_PROVIDER_PATHS" android:resource="@xml/camera_paths" />
         </provider>
         <service android:name=".NotificationService" android:exported="false" android:foregroundServiceType="remoteMessaging" />
+        <activity android:name=".ShareActivity" android:exported="true"
+            android:excludeFromRecents="true" android:taskAffinity="store.v4rs.innercircle.share"
+            android:windowSoftInputMode="adjustResize"
+            android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize">
+            <intent-filter>
+                <action android:name="android.intent.action.SEND" />
+                <action android:name="android.intent.action.SEND_MULTIPLE" />
+                <category android:name="android.intent.category.DEFAULT" />
+                <data android:mimeType="*/*" />
+            </intent-filter>
+        </activity>
         <activity android:name=".CallActivity" android:exported="false"
             android:taskAffinity="store.v4rs.innercircle.incoming" android:excludeFromRecents="true"
             android:launchMode="singleTask" android:configChanges="orientation|screenSize|keyboardHidden|screenLayout|smallestScreenSize" />

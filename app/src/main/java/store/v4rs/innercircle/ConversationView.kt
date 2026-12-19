@@ -40,6 +40,7 @@ internal class ConversationView(
     private val onAlerts: (() -> Unit)? = null,
     private val callTarget: Alert? = null,
     private val allowCallMedia: () -> Boolean = { false },
+    private val shareSetup: ((ConversationView) -> Unit)? = null,
     private val onRecovery: ((String?) -> Unit)? = null
 ) : WebView(activity) {
     companion object {
@@ -169,7 +170,8 @@ internal class ConversationView(
         val id = requestedChat?.let { UUID.fromString(it).toString() }
         settings.javaScriptEnabled = true
         if (onRecovery == null) MobileProof.attach(this, origin)
-        if (onAlerts != null || callTarget != null) settings.userAgentString += " InnerCircleAndroid/1"
+        shareSetup?.invoke(this)
+        if (onAlerts != null || callTarget != null || shareSetup != null) settings.userAgentString += " InnerCircleAndroid/1"
         settings.domStorageEnabled = true
         // Remote WebRTC tracks and the camera preview arrive after the initiating tap.
         settings.mediaPlaybackRequiresUserGesture = false
@@ -182,7 +184,7 @@ internal class ConversationView(
                 callback: android.webkit.ValueCallback<Array<android.net.Uri>>,
                 params: FileChooserParams
             ): Boolean {
-                if (callTarget != null || fileChoice != null) {
+                if (shareSetup != null || callTarget != null || fileChoice != null) {
                     callback.onReceiveValue(null)
                     return true
                 }
@@ -206,7 +208,7 @@ internal class ConversationView(
             }
 
             override fun onPermissionRequest(request: PermissionRequest) {
-                if (!isAttachedToWindow || !isShown || activity.isFinishing ||
+                if (shareSetup != null || !isAttachedToWindow || !isShown || activity.isFinishing ||
                     !isMediaRequest(origin, request.origin.toString(), request.resources) || mediaQueue.size >= 2) {
                     request.deny()
                     return
@@ -234,7 +236,7 @@ internal class ConversationView(
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
-                if (callTarget != null && url.toString() != "$origin/") return true
+                if ((shareSetup != null || callTarget != null) && url.toString() != "$origin/") return true
                 if (runCatching { serverOrigin(URI(url.scheme, url.encodedAuthority, null, null, null).toString()) }.getOrNull() != origin) return true
                 if (url.path == "/" && url.query == "notifications=native") {
                     if (canOpenAlerts(origin, url.toString(), request.isForMainFrame, request.hasGesture())) {

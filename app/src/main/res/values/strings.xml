@@ -86,4 +86,20 @@
     <string name="fullscreen_calls">Full-screen calls</string>
     <string name="fullscreen_hint">Allow full-screen alerts for incoming calls on the lock screen. Otherwise use the notification buttons.</string>
     <string name="fullscreen_error">Open special app access in Android settings.</string>
+    <string name="share_choose">Share with…</string>
+    <string name="share_send">Send</string>
+    <string name="share_caption">Message or caption</string>
+    <string name="share_retry">Retry</string>
+    <string name="share_read">Reading %1$d of %2$d · %3$d%%</string>
+    <string name="share_upload">Uploaded %1$d of %2$d · %3$d%%</string>
+    <string name="share_confirm">Waiting for confirmation · %1$d of %2$d</string>
+    <string name="share_loading">Preparing to share…</string>
+    <string name="share_sent">Sent %1$d of %2$d</string>
+    <string name="share_invalid">Select up to 10 readable files with known sizes (1 byte to 2 GB each) and up to 4,000 characters.</string>
+    <string name="share_failed">Delivery not confirmed. Check the file and network, then retry here.</string>
+    <string name="share_key">Connect this device in Inner before sharing.</string>
+    <string name="share_login">Sign in to Inner and approve this device, then share again.</string>
+    <string name="share_restart">Update Android System WebView and share again.</string>
+    <string name="share_rejected">The server rejected the message. Check the chat in Inner.</string>
+    <string name="share_timeout">No response. Check the chat, network and Inner server version before trying again.</string>
 </resources>

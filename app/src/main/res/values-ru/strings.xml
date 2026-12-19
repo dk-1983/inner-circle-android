@@ -85,4 +85,20 @@
     <string name="fullscreen_calls">Полноэкранные вызовы</string>
     <string name="fullscreen_hint">Разрешите полноэкранные вызовы на экране блокировки или используйте кнопки уведомления.</string>
     <string name="fullscreen_error">Откройте специальный доступ для приложений в настройках Android.</string>
+    <string name="share_choose">Поделиться с…</string>
+    <string name="share_send">Отправить</string>
+    <string name="share_caption">Сообщение или подпись</string>
+    <string name="share_retry">Повторить</string>
+    <string name="share_read">Читаем файл %1$d из %2$d · %3$d%%</string>
+    <string name="share_upload">Загрузка файла %1$d из %2$d · %3$d%%</string>
+    <string name="share_confirm">Ждём подтверждения · %1$d из %2$d</string>
+    <string name="share_loading">Подготовка к отправке…</string>
+    <string name="share_sent">Отправлено %1$d из %2$d</string>
+    <string name="share_invalid">Выберите до 10 доступных файлов известного размера от 1 байта до 2 ГБ каждый. Текст — до 4000 символов.</string>
+    <string name="share_failed">Отправка не подтверждена. Проверьте файл и сеть, затем повторите здесь.</string>
+    <string name="share_key">Подключите устройство в Inner и повторите отправку.</string>
+    <string name="share_login">Войдите в Inner и подтвердите устройство, затем поделитесь снова.</string>
+    <string name="share_restart">Обновите Android System WebView и поделитесь снова.</string>
+    <string name="share_rejected">Сервер отклонил сообщение. Проверьте чат в Inner.</string>
+    <string name="share_timeout">Нет ответа. Проверьте чат, сеть и версию сервера Inner перед повтором.</string>
 </resources>

@@ -2,6 +2,12 @@
 
 # Inner Circle for Android
 
+## Share to Inner Circle
+
+With server 2026.12.21 and a signed-in, approved device, choose Inner Circle from Android Share. Review the destination, file names and sizes, edit the caption and tap Send. Text and links up to 4,000 characters and up to ten non-empty content streams with a known size of at most 2,000,000,000 bytes each are supported. Each attachment is a separate encrypted message. The first carries the caption.
+
+Try sharing from Photos, Files and a browser. Check a multi-file selection on a slow network. Retry in the same window after a dropped connection. Cancelling stops remaining work. Already delivered messages stay in the chat. Check the chat before starting a new share if confirmation was lost.
+
 ## Incoming calls · Android 2026.12.10
 
 Install Inner server 2026.12.21 or newer first. Enable background notifications, check the Calls channel and allow lock-screen notifications. Android 14 and later may require special full-screen access in notification settings. The system controls whether the notification or full screen appears. On a server without v2 the previous chat-opening notification remains available.
