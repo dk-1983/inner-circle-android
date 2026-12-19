@@ -285,6 +285,14 @@ class MainActivity : Activity() {
         } else if (allowed || Build.VERSION.SDK_INT >= 33) {
             action(R.string.start_alerts, panel) { enableAlerts(current) }
         }
+        if (Build.VERSION.SDK_INT >= 34 && !getSystemService(android.app.NotificationManager::class.java).canUseFullScreenIntent()) {
+            feedback(R.string.fullscreen_hint, panel)
+            action(R.string.fullscreen_calls, panel) {
+                val settings = Intent(android.provider.Settings.ACTION_MANAGE_APP_USE_FULL_SCREEN_INTENT,
+                    android.net.Uri.parse("package:$packageName"))
+                if (runCatching { startActivity(settings) }.isFailure) feedback(R.string.fullscreen_error, panel)
+            }
+        }
         action(R.string.system_alerts, panel) {
             val target = Intent(android.provider.Settings.ACTION_APP_NOTIFICATION_SETTINGS)
                 .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)

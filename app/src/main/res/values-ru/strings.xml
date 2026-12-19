@@ -72,4 +72,17 @@
     <string name="password_saved">Пароль сохранён. Введите новый пароль, чтобы войти.</string>
     <string name="save_failed">Вы вошли до конца сеанса. Сохранить вход не удалось.</string>
     <string name="forgot_password">Забыли пароль?</string>
+    <string name="video_incoming">Входящий видеозвонок</string>
+    <string name="call_answer">Принять</string>
+    <string name="call_decline">Отклонить</string>
+    <string name="call_end">Завершить</string>
+    <string name="call_connecting">Соединяемся…</string>
+    <string name="call_ending">Завершаем звонок…</string>
+    <string name="call_connected">Соединение установлено</string>
+    <string name="call_permission">Разрешите доступ к микрофону и для видео к камере. Повторите попытку.</string>
+    <string name="call_unlock">Разблокируйте телефон для видео или выдачи разрешений.</string>
+    <string name="call_unavailable">Звонок недоступен. Проверьте сеть, ключи устройства и версию сервера Inner.</string>
+    <string name="fullscreen_calls">Полноэкранные вызовы</string>
+    <string name="fullscreen_hint">Разрешите полноэкранные вызовы на экране блокировки или используйте кнопки уведомления.</string>
+    <string name="fullscreen_error">Откройте специальный доступ для приложений в настройках Android.</string>
 </resources>

@@ -139,8 +139,8 @@ internal class InnerServer(
         return rows.values.toList()
     }
 
-    fun alerts(session: Session, tag: String?): AlertSnapshot? {
-        val http = connection(session.origin, "/api/v1/push/events", "GET")
+    fun alerts(session: Session, tag: String?, v2: Boolean = false): AlertSnapshot? {
+        val http = connection(session.origin, if (v2) "/api/v2/push/events" else "/api/v1/push/events", "GET")
         try {
             http.setRequestProperty("Authorization", "Bearer " + session.token)
             if (tag != null) http.setRequestProperty("If-None-Match", tag)
@@ -148,7 +148,7 @@ internal class InnerServer(
             if (http.responseCode != 200) throw HttpFailure(http.responseCode)
             val etag = requireNotNull(http.getHeaderField("ETag"))
             val body = http.inputStream.bufferedReader(Charsets.UTF_8).use { it.readText() }
-            return AlertSnapshot.parse(etag, body)
+            return AlertSnapshot.parse(etag, body, v2)
         } finally {
             http.disconnect()
         }

@@ -18,11 +18,27 @@ class NotificationService : Service() {
         private const val MESSAGES = "messages"
         private const val CALLS = "calls"
         internal const val OPEN_CHAT = "store.v4rs.innercircle.OPEN_CHAT"
+        internal var instance = ""
+            private set
+        internal var ringing = emptyMap<String, Alert>()
+            private set
+        internal var answered = emptySet<String>()
+            private set
+        internal var activeCall: String? = null
+
+        private fun invalidateCalls() {
+            instance = java.util.UUID.randomUUID().toString()
+            ringing = emptyMap()
+            answered = emptySet()
+            activeCall = null
+        }
+
         @Volatile internal var current: Session? = null
             private set
 
         internal fun start(context: Context, session: Session) {
             if (current === session) return
+            invalidateCalls()
             current = session
             try {
                 context.startForegroundService(Intent(context, NotificationService::class.java))
@@ -33,6 +49,7 @@ class NotificationService : Service() {
 
         internal fun stop(context: Context) {
             current = null
+            invalidateCalls()
             context.stopService(Intent(context, NotificationService::class.java))
         }
     }
@@ -69,10 +86,44 @@ class NotificationService : Service() {
         }
     }
 
-    private fun display(events: Set<Alert>) {
+    private fun callIntent(event: Alert, command: String): PendingIntent {
+        val target = Intent(this, CallActivity::class.java).apply {
+            action = command
+            data = android.net.Uri.fromParts("inner-call", event.id, null)
+            putExtra("instance", instance)
+            flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP
+        }
+        return PendingIntent.getActivity(this, 0, target, PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT)
+    }
+
+    private fun incoming(event: Alert): Notification {
+        val show = callIntent(event, "show")
+        val person = androidx.core.app.Person.Builder()
+            .setName(getString(if (event.video) R.string.video_incoming else R.string.call_alert)).build()
+        val style = androidx.core.app.NotificationCompat.CallStyle.forIncomingCall(
+            person, callIntent(event, "decline"), callIntent(event, "answer")
+        ).setIsVideo(event.video)
+        val notification = androidx.core.app.NotificationCompat.Builder(this, CALLS)
+            .setSmallIcon(R.drawable.ic_notification).setContentIntent(show)
+            .setCategory(Notification.CATEGORY_CALL).setVisibility(Notification.VISIBILITY_PUBLIC)
+            .setOngoing(true).setOnlyAlertOnce(true).setStyle(style)
+            .setTimeoutAfter(event.remaining(Instant.now()).coerceAtLeast(1L))
+        if (android.os.Build.VERSION.SDK_INT < 34 || manager.canUseFullScreenIntent()) {
+            notification.setFullScreenIntent(show, true)
+        }
+        return notification.build()
+    }
+
+    private fun display(events: Set<Alert>, pickedUp: Set<String> = emptySet()) {
+        answered = pickedUp
+        ringing = events.filter { it.expires != null }.associateBy { it.id }
         for (old in displayed - events) manager.cancel(old.key, 2)
         for (event in events - displayed) {
             val call = event.kind == "call"
+            if (call && event.expires != null) {
+                manager.notify(event.key, 2, incoming(event))
+                continue
+            }
             val notification = Notification.Builder(this, if (call) CALLS else MESSAGES)
                 .setSmallIcon(R.drawable.ic_notification)
                 .setContentTitle(getString(R.string.app_name))
@@ -104,21 +155,28 @@ class NotificationService : Service() {
 
     private fun listen(session: Session, startId: Int) {
         val api = InnerServer()
+        var v2 = true
         var tag: String? = null
         var delay = 1000L
         while (current === session && session.expires.isAfter(Instant.now()) && !Thread.currentThread().isInterrupted) {
             try {
-                val snapshot = api.alerts(session, tag)
+                val snapshot = try {
+                    api.alerts(session, tag, v2)
+                } catch (failure: HttpFailure) {
+                    if (!v2 || failure.status != 404) throw failure
+                    v2 = false
+                    api.alerts(session, null)
+                }
                 main.post {
                     if (current === session && session.expires.isAfter(Instant.now())) {
                         updateStatus(R.string.listening)
-                        if (snapshot != null) display(snapshot.events)
+                        if (snapshot != null) display(snapshot.events, snapshot.answered)
                     }
                 }
                 if (snapshot != null) tag = snapshot.tag
                 delay = 1000L
             } catch (failure: Exception) {
-                if (failure is HttpFailure && failure.status == 401) break
+                if (failure is HttpFailure && failure.status in listOf(401, 403)) break
                 val unavailable = failure is HttpFailure && failure.status in listOf(403, 404)
                 main.post {
                     if (current === session) updateStatus(if (unavailable) R.string.unavailable else R.string.reconnecting)
@@ -138,7 +196,10 @@ class NotificationService : Service() {
 
     override fun onDestroy() {
         worker?.interrupt()
+        main.removeCallbacksAndMessages(null)
         display(emptySet())
+        invalidateCalls()
+        current = null
         super.onDestroy()
     }
 }

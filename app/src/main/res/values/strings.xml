@@ -73,4 +73,17 @@
     <string name="password_saved">Password saved. Enter your new password to sign in.</string>
     <string name="save_failed">Signed in for this session only. Unable to save sign-in.</string>
     <string name="forgot_password">Forgot password?</string>
+    <string name="video_incoming">Incoming video call</string>
+    <string name="call_answer">Answer</string>
+    <string name="call_decline">Decline</string>
+    <string name="call_end">End call</string>
+    <string name="call_connecting">Connecting…</string>
+    <string name="call_ending">Ending call…</string>
+    <string name="call_connected">Connected</string>
+    <string name="call_permission">Allow microphone access and camera access for video, then try again.</string>
+    <string name="call_unlock">Unlock to enable video or grant permissions.</string>
+    <string name="call_unavailable">Call unavailable. Check your connection, device keys and Inner server version.</string>
+    <string name="fullscreen_calls">Full-screen calls</string>
+    <string name="fullscreen_hint">Allow full-screen alerts for incoming calls on the lock screen. Otherwise use the notification buttons.</string>
+    <string name="fullscreen_error">Open special app access in Android settings.</string>
 </resources>

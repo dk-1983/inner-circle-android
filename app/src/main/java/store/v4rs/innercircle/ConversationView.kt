@@ -38,6 +38,8 @@ internal class ConversationView(
     devices: Boolean,
     language: String,
     private val onAlerts: (() -> Unit)? = null,
+    private val callTarget: Alert? = null,
+    private val allowCallMedia: () -> Boolean = { false },
     private val onRecovery: ((String?) -> Unit)? = null
 ) : WebView(activity) {
     companion object {
@@ -162,7 +164,7 @@ internal class ConversationView(
         val id = requestedChat?.let { UUID.fromString(it).toString() }
         settings.javaScriptEnabled = true
         if (onRecovery == null) MobileProof.attach(this, origin)
-        if (onAlerts != null) settings.userAgentString += " InnerCircleAndroid/1"
+        if (onAlerts != null || callTarget != null) settings.userAgentString += " InnerCircleAndroid/1"
         settings.domStorageEnabled = true
         // Remote WebRTC tracks and the camera preview arrive after the initiating tap.
         settings.mediaPlaybackRequiresUserGesture = false
@@ -175,7 +177,7 @@ internal class ConversationView(
                 callback: android.webkit.ValueCallback<Array<android.net.Uri>>,
                 params: FileChooserParams
             ): Boolean {
-                if (fileChoice != null) {
+                if (callTarget != null || fileChoice != null) {
                     callback.onReceiveValue(null)
                     return true
                 }
@@ -204,6 +206,13 @@ internal class ConversationView(
                     request.deny()
                     return
                 }
+                if (callTarget != null) {
+                    if (allowCallMedia() && (callTarget.video || PermissionRequest.RESOURCE_VIDEO_CAPTURE !in request.resources) &&
+                        mediaPermissions(request.resources).all { activity.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED })
+                        request.grant(request.resources)
+                    else request.deny()
+                    return
+                }
                 handleMedia(request)
             }
 
@@ -220,6 +229,7 @@ internal class ConversationView(
         webViewClient = object : WebViewClient() {
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
+                if (callTarget != null && url.toString() != "$origin/") return true
                 if (runCatching { serverOrigin(URI(url.scheme, url.encodedAuthority, null, null, null).toString()) }.getOrNull() != origin) return true
                 if (url.path == "/" && url.query == "notifications=native") {
                     if (canOpenAlerts(origin, url.toString(), request.isForMainFrame, request.hasGesture())) {
@@ -266,8 +276,11 @@ internal class ConversationView(
         val credentials = if (sessionToken == null) "" else
             "sessionStorage.setItem('inner-circle-session', ${JSONObject.quote(sessionToken)});"
         val target = if (onRecovery != null) "/?recover=native" else "/"
+        val scope = if (callTarget == null) "" else
+            "sessionStorage.setItem('inner-native-call', " + JSONObject.quote(callTarget.chat + "/" + callTarget.id) + ");"
         val bootstrap = """<!doctype html><meta charset="utf-8"><script>
             $credentials
+            $scope
             if ($lang) localStorage.setItem('inner-circle-language',$lang);
             else localStorage.removeItem('inner-circle-language');
             if ($devices) sessionStorage.setItem('inner-circle-open-devices', '1');

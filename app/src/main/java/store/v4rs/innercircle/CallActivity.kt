@@ -1,0 +1,230 @@
+package store.v4rs.innercircle
+
+import android.Manifest
+import android.app.Activity
+import android.app.KeyguardManager
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.graphics.Color
+import android.os.*
+import android.view.*
+import android.widget.*
+import java.time.Instant
+
+// Separate task: the locked surface contains only native call controls.
+class CallActivity : Activity() {
+    private val service = NotificationService
+    private val handler = Handler(Looper.getMainLooper())
+    private val lock by lazy { getSystemService(KeyguardManager::class.java) }
+    private lateinit var owner: Session
+    private lateinit var instance: String
+    private lateinit var call: Alert
+    private lateinit var root: FrameLayout
+    private lateinit var panel: LinearLayout
+    private lateinit var status: TextView
+    private lateinit var progress: ProgressBar
+    private lateinit var accept: Button
+    private lateinit var decline: Button
+    private var screen: ConversationView? = null
+    private var command = "show"
+    private var joined = false
+    private var seen = false
+    private var stopping = false
+    private var since = 0L
+    private val poll = object : Runnable {
+        override fun run() {
+            if (isFinishing || stopping) return
+            if (!valid()) { finish(); return }
+            if (command != "show" && screen != null) {
+                val elapsed = SystemClock.elapsedRealtime() - since
+                if ((!seen && elapsed > 15000) || (command in listOf("decline","hangup") && elapsed > 12000)) {
+                    failed(R.string.call_unavailable)
+                    return
+                }
+                val script = "window.innerAndroidCall?.('${call.chat}','${call.id}','$command',${call.video})"
+                val pending = command
+                screen?.evaluateJavascript(script) { result ->
+                    if (isFinishing || stopping) return@evaluateJavascript
+                    if (command == pending) handle(result?.trim('"'))
+                }
+            }
+            handler.postDelayed(this, 400)
+        }
+    }
+
+    private fun valid(): Boolean {
+        if (service.current !== owner || service.instance != instance || !owner.expires.isAfter(Instant.now())) return false
+        if (joined) return true
+        if (command == "answer" && call.id in service.answered) return true
+        return service.ringing[call.id] == call && call.remaining(Instant.now()) > 0
+    }
+
+    private fun lockSurface(show: Boolean) {
+        if (Build.VERSION.SDK_INT >= 27) {
+            setShowWhenLocked(show)
+            setTurnScreenOn(show)
+        } else {
+            @Suppress("DEPRECATION")
+            val flags = WindowManager.LayoutParams.FLAG_SHOW_WHEN_LOCKED or WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
+            if (show) window.addFlags(flags) else window.clearFlags(flags)
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        val id = intent.data?.schemeSpecificPart
+        owner = service.current ?: return finish()
+        instance = intent.getStringExtra("instance") ?: return finish()
+        call = service.ringing[id] ?: return finish()
+        if (!valid() || service.activeCall != null) return finish()
+        service.activeCall = call.id
+        lockSurface(true)
+        window.addFlags(WindowManager.LayoutParams.FLAG_SECURE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        root = FrameLayout(this)
+        panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(48, 64, 48, 64)
+            setBackgroundColor(0xff191a1e.toInt())
+        }
+        panel.addView(ImageView(this).apply { setImageResource(R.mipmap.ic_launcher) }, 168, 168)
+        panel.addView(TextView(this).apply {
+            text = getString(R.string.app_name)
+            textSize = 26f
+            setTextColor(Color.WHITE)
+        })
+        status = TextView(this).apply {
+            textSize = 18f
+            gravity = Gravity.CENTER
+            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
+        }
+        panel.addView(status)
+        progress = ProgressBar(this)
+        panel.addView(progress)
+        accept = Button(this).apply { setText(R.string.call_answer); setOnClickListener { answer() } }
+        decline = Button(this).apply {
+            setText(R.string.call_decline)
+            setOnClickListener { if (command == "answer") begin("hangup") else begin("decline") }
+        }
+        panel.addView(accept, -1, -2)
+        panel.addView(decline, -1, -2)
+        root.addView(ScrollView(this).apply { isFillViewport = true; addView(panel) })
+        setContentView(root)
+        notice(if (call.video) R.string.video_incoming else R.string.call_alert)
+        dispatch(intent)
+        handler.post(poll)
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (::call.isInitialized && valid()) dispatch(intent)
+    }
+
+    private fun dispatch(source: Intent) {
+        if (source.data?.schemeSpecificPart != call.id || source.getStringExtra("instance") != instance ||
+            command != "show" || stopping) return
+        when (source.action) {
+            "answer" -> answer()
+            "decline" -> begin("decline")
+        }
+    }
+
+    private fun notice(code: Int, busy: Boolean = false) {
+        if (status.tag != code) {
+            status.tag = code
+            status.setText(code)
+            status.setTextColor(Feedback.category(code).color)
+        }
+        progress.visibility = if (busy) View.VISIBLE else View.GONE
+    }
+
+    private fun answer() {
+        if (command != "show" || !valid()) return
+        val required = mutableListOf(Manifest.permission.RECORD_AUDIO)
+        if (call.video) required.add(Manifest.permission.CAMERA)
+        val missing = required.filter { checkSelfPermission(it) != PackageManager.PERMISSION_GRANTED }
+        if (lock.isKeyguardLocked && (call.video || missing.isNotEmpty())) {
+            notice(R.string.call_unlock)
+            lock.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() { if (!isFinishing && !isDestroyed) answer() }
+            })
+        } else if (missing.isNotEmpty()) {
+            requestPermissions(missing.toTypedArray(), 107)
+        } else begin("answer")
+    }
+
+    override fun onRequestPermissionsResult(code: Int, permissions: Array<out String>, results: IntArray) {
+        super.onRequestPermissionsResult(code, permissions, results)
+        if (code != 107 || command != "show") return
+        if (results.isNotEmpty() && results.all { it == PackageManager.PERMISSION_GRANTED }) answer()
+        else notice(R.string.call_permission)
+    }
+
+    private fun begin(action: String) {
+        if (!valid() || stopping) return finish()
+        if (action == "hangup" && !seen) return finish()
+        command = action
+        since = SystemClock.elapsedRealtime()
+        accept.visibility = View.GONE
+        decline.setText(R.string.call_end)
+        decline.visibility = if (action == "answer") View.VISIBLE else View.GONE
+        notice(if (action == "answer") R.string.call_connecting else R.string.call_ending, true)
+        if (screen != null) return
+        val view = ConversationView(this, owner.origin, owner.token, null, false,
+            getSharedPreferences("interface", MODE_PRIVATE).getString("language", "") ?: "",
+            callTarget = call, allowCallMedia = { command == "answer" && valid() && !stopping })
+        screen = view
+        view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
+        view.isFocusable = false
+        root.addView(view, 0, FrameLayout.LayoutParams(1,1))
+    }
+
+    private fun handle(result: String?) {
+        when (result) {
+            "waiting" -> if (seen) finish()
+            "closed", "inactive" -> finish()
+            "failed" -> failed(R.string.call_unavailable)
+            "connecting" -> seen = true
+            "connected" -> {
+                if (joined) return
+                joined = true
+                seen = true
+                notice(R.string.call_connected)
+                if (call.video && !lock.isKeyguardLocked) {
+                    lockSurface(false)
+                    screen?.apply {
+                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+                        isFocusable = true
+                        layoutParams = FrameLayout.LayoutParams(-1,-1)
+                        bringToFront()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun failed(code: Int) {
+        stopping = true
+        notice(code)
+        decline.visibility = View.GONE
+        handler.postDelayed({ finish() }, 3000)
+    }
+
+    @Deprecated("Android back")
+    override fun onBackPressed() {
+        if (command == "answer") begin("hangup") else finish()
+    }
+
+    override fun onDestroy() {
+        handler.removeCallbacksAndMessages(null)
+        if (::call.isInitialized && service.activeCall == call.id && instance == service.instance) service.activeCall = null
+        screen?.apply {
+            closeMedia()
+            root.removeView(this)
+            stopLoading()
+            destroy()
+        }
+        screen = null
+        super.onDestroy()
+    }
+}

@@ -2,6 +2,14 @@
 
 # Inner Circle for Android
 
+## Incoming calls · Android 2026.12.10
+
+Install Inner server 2026.12.21 or newer first. Enable background notifications, check the Calls channel and allow lock-screen notifications. Android 14 and later may require special full-screen access in notification settings. The system controls whether the notification or full screen appears. On a server without v2 the previous chat-opening notification remains available.
+
+The separate call screen uses your active session and the device’s existing conversation key. It shows no chat on the lock screen. Answering a voice call needs microphone permission. Unlock before granting missing permissions or accepting video. Declining never requests microphone or camera access. The service must still be running.
+
+On a device, test answer, decline, cancellation, timeout, answer on a second device, denied full-screen access and a video call while locked. Verify audio in both directions. Check that the dialler stops ringing and returning to the lock screen does not expose a chat.
+
 The launcher uses the two-ring Inner Circle mark with a themed layer on Android 13 and later. The background service, messages and incoming calls use its monochrome variant. To check it, enable background notifications and compare the status bar and notification shade with the launcher icon.
 
 Android client for Inner Circle, a self-hosted messenger with encrypted chats and voice and video calls.
@@ -26,7 +34,7 @@ With Android 2026.12.8 and server 2026.12.7 or later, open **Menu → Settings �
 
 The admitted chat WebView advertises `InnerCircleAndroid/1`. A user tap on the same-origin `/?notifications=native` link opens local controls without closing the chat. The link cannot grant permission or start the service. Test with permission granted, denied and restored via system settings, then stop the service from the other menu and check that both menus agree.
 
-In Settings, enable background notifications and allow Android notifications. The app keeps an ongoing notification and connects directly to the selected server using GET /api/v1/push/events. Requires an updated server with Push enabled. Each account remembers its choice. Tap an alert to open its chat. Notifications contain no message body. The service uses the current in-memory session and stops on sign-out, expiry or process termination. After a force stop or reboot, open the app and sign in if prompted. Power saving and network loss may delay alerts.
+In Settings, enable background notifications and allow Android notifications. The app keeps an ongoing notification and connects directly to the selected server using GET /api/v2/push/events with a v1 fallback. Requires an updated server with Push enabled. Each account remembers its choice. Tap an alert to open its chat. Notifications contain no message body. The service uses the current in-memory session and stops on sign-out, expiry or process termination. After a force stop or reboot, open the app and sign in if prompted. Power saving and network loss may delay alerts.
 
 In Open messenger, use the attachment or profile picture control to take a photo or choose a file. The system camera receives access only to the temporary photo. Calls and recordings ask for camera and/or microphone permission for the selected HTTPS origin. Grants are reused only within the current messenger view while Android permission remains active. After the initial prompts, hold the record button again to see the live circular video preview on updated servers. Android also needs MODIFY_AUDIO_SETTINGS for WebRTC communication audio. The app handles overlapping capture prompts in sequence. Remote playback and the muted camera preview can start after permission prompts without another playback tap. Verify both a voice and video call in both directions, then record and send a five-second voice note and video note and play each on the receiving device. Test QR scanning, a voice note, an incoming video call and camera capture separately, including denied permission and cancellation.
 
