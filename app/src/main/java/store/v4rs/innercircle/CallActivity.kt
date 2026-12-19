@@ -5,7 +5,6 @@ import android.app.Activity
 import android.app.KeyguardManager
 import android.content.Intent
 import android.content.pm.PackageManager
-import android.graphics.Color
 import android.os.*
 import android.view.*
 import android.widget.*
@@ -20,13 +19,13 @@ class CallActivity : Activity() {
     private lateinit var instance: String
     private lateinit var call: Alert
     private lateinit var root: FrameLayout
-    private lateinit var panel: LinearLayout
-    private lateinit var status: TextView
-    private lateinit var progress: ProgressBar
-    private lateinit var accept: Button
-    private lateinit var decline: Button
+    private lateinit var panel: CallPanel
+    private val status get() = panel.status
+    private val progress get() = panel.progress
+    private val decline get() = panel.decline
     private var screen: ConversationView? = null
     private var command = "show"
+    private var ownsCall = false
     private var joined = false
     private var seen = false
     private var stopping = false
@@ -53,7 +52,7 @@ class CallActivity : Activity() {
     }
 
     private fun valid(): Boolean {
-        if (service.current !== owner || service.instance != instance || !owner.expires.isAfter(Instant.now())) return false
+        if (isFinishing || isDestroyed || service.current !== owner || service.instance != instance || !owner.expires.isAfter(Instant.now())) return false
         if (joined) return true
         if (command == "answer" && call.id in service.answered) return true
         return service.ringing[call.id] == call && call.remaining(Instant.now()) > 0
@@ -77,38 +76,15 @@ class CallActivity : Activity() {
         instance = intent.getStringExtra("instance") ?: return finish()
         call = service.ringing[id] ?: return finish()
         if (!valid() || service.activeCall != null) return finish()
+        ownsCall = true
         service.activeCall = call.id
         lockSurface(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         root = FrameLayout(this)
-        panel = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(48, 64, 48, 64)
-            setBackgroundColor(0xff191a1e.toInt())
+        panel = CallPanel(this, ::answer) {
+            if (command == "answer") begin("hangup") else begin("decline")
         }
-        panel.addView(ImageView(this).apply { setImageResource(R.mipmap.ic_launcher) }, 168, 168)
-        panel.addView(TextView(this).apply {
-            text = getString(R.string.app_name)
-            textSize = 26f
-            setTextColor(Color.WHITE)
-        })
-        status = TextView(this).apply {
-            textSize = 18f
-            gravity = Gravity.CENTER
-            accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
-        }
-        panel.addView(status)
-        progress = ProgressBar(this)
-        panel.addView(progress)
-        accept = Button(this).apply { setText(R.string.call_answer); setOnClickListener { answer() } }
-        decline = Button(this).apply {
-            setText(R.string.call_decline)
-            setOnClickListener { if (command == "answer") begin("hangup") else begin("decline") }
-        }
-        panel.addView(accept, -1, -2)
-        panel.addView(decline, -1, -2)
-        root.addView(ScrollView(this).apply { isFillViewport = true; addView(panel) })
+        root.addView(panel)
         setContentView(root)
         notice(if (call.video) R.string.video_incoming else R.string.call_alert)
         dispatch(intent)
@@ -165,14 +141,16 @@ class CallActivity : Activity() {
         if (action == "hangup" && !seen) return finish()
         command = action
         since = SystemClock.elapsedRealtime()
-        accept.visibility = View.GONE
-        decline.setText(R.string.call_end)
+        if (action == "answer" && call.video) lockSurface(false)
+        panel.stopRinging()
         decline.visibility = if (action == "answer") View.VISIBLE else View.GONE
         notice(if (action == "answer") R.string.call_connecting else R.string.call_ending, true)
         if (screen != null) return
         val view = ConversationView(this, owner.origin, owner.token, null, false,
             getSharedPreferences("interface", MODE_PRIVATE).getString("language", "") ?: "",
-            callTarget = call, allowCallMedia = { command == "answer" && valid() && !stopping })
+            callTarget = call, allowCallMedia = {
+                command == "answer" && valid() && !stopping && (!call.video || !lock.isKeyguardLocked)
+            })
         screen = view
         view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         view.isFocusable = false
@@ -189,6 +167,7 @@ class CallActivity : Activity() {
                 if (joined) return
                 joined = true
                 seen = true
+                panel.connected()
                 notice(R.string.call_connected)
                 if (call.video && !lock.isKeyguardLocked) {
                     lockSurface(false)
@@ -217,7 +196,7 @@ class CallActivity : Activity() {
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
-        if (::call.isInitialized && service.activeCall == call.id && instance == service.instance) service.activeCall = null
+        if (ownsCall && service.activeCall == call.id && instance == service.instance) service.activeCall = null
         screen?.apply {
             closeMedia()
             root.removeView(this)

@@ -6,7 +6,7 @@
 
 Install Inner server 2026.12.21 or newer first. Enable background notifications, check the Calls channel and allow lock-screen notifications. Android 14 and later may require special full-screen access in notification settings. The system controls whether the notification or full screen appears. On a server without v2 the previous chat-opening notification remains available.
 
-The separate call screen uses your active session and the device’s existing conversation key. It shows no chat on the lock screen. Answering a voice call needs microphone permission. Unlock before granting missing permissions or accepting video. Declining never requests microphone or camera access. The service must still be running.
+The full-screen panel uses the Inner rings, labelled decline and answer controls and an elapsed timer once audio connects. The separate call screen uses your active session and the device’s existing conversation key. It shows no chat on the lock screen. Answering a voice call needs microphone permission. Unlock before granting missing permissions or accepting video. Declining never requests microphone or camera access. The service must still be running.
 
 On a device, test answer, decline, cancellation, timeout, answer on a second device, denied full-screen access and a video call while locked. Verify audio in both directions. Check that the dialler stops ringing and returning to the lock screen does not expose a chat.
 

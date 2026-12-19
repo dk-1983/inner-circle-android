@@ -24,6 +24,7 @@ class NotificationService : Service() {
             private set
         internal var answered = emptySet<String>()
             private set
+        internal var chatView = java.lang.ref.WeakReference<ConversationView>(null)
         internal var activeCall: String? = null
 
         private fun invalidateCalls() {
@@ -117,7 +118,10 @@ class NotificationService : Service() {
     private fun display(events: Set<Alert>, pickedUp: Set<String> = emptySet()) {
         answered = pickedUp
         ringing = events.filter { it.expires != null }.associateBy { it.id }
-        for (old in displayed - events) manager.cancel(old.key, 2)
+        for (old in displayed - events) {
+            manager.cancel(old.key, 2)
+            if (old.expires != null) chatView.get()?.dismissOffer(old)
+        }
         for (event in events - displayed) {
             val call = event.kind == "call"
             if (call && event.expires != null) {

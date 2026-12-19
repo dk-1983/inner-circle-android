@@ -168,6 +168,7 @@ class MainActivity : Activity() {
             getSharedPreferences("interface", MODE_PRIVATE).getString("language", "") ?: "",
             onAlerts = if (state.admitted === current) ({ showAlertSettings(current) }) else null)
         conversation = screen
+        NotificationService.chatView = java.lang.ref.WeakReference(screen)
         setContentView(screen)
     }
 
@@ -198,6 +199,7 @@ class MainActivity : Activity() {
     private fun closeConversation() {
         alertsDialog?.dismiss()
         val screen = conversation ?: return
+        if (NotificationService.chatView.get() === screen) NotificationService.chatView.clear()
         conversation = null
         (screen.parent as? android.view.ViewGroup)?.removeView(screen)
         screen.finishPhoto(false)

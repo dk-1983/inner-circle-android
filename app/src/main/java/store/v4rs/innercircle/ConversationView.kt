@@ -131,6 +131,11 @@ internal class ConversationView(
 
 
 
+    fun dismissOffer(call: Alert) {
+        if (isAttachedToWindow && url == "$sessionOrigin/")
+            evaluateJavascript("window.innerAndroidCall?.('${call.chat}','${call.id}','dismiss',false)", null)
+    }
+
     fun closeMedia() {
         while (mediaQueue.isNotEmpty()) mediaQueue.removeFirst().deny()
         finishMediaRequest(false)
