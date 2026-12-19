@@ -59,3 +59,16 @@ Open the repository root in Android Studio and sync Gradle. Use JDK 17 and Andro
 ### Password recovery (2026.12.7)
 
 Enter your HTTPS server and tap **Forgot password?**. Server 2026.12.5 or later presents recovery inside the app. Request an email link or SMS code, or paste the administrator link for this server. After saving, check that the native sign-in form shows the recovered username, a confirmation and a blank password field. Back cancels the flow. Test with both an expired code and a fresh link. No recovery token is passed to the native activity.
+
+### Signing GitHub APKs on the maintainer's Windows machine
+
+Only sign a reviewed commit from this repository. Compare the Actions run head SHA with the local commit before downloading the unsigned artifact. Keep signing independent of CI. Use Docker Desktop with Linux containers and PowerShell 7. Build the signing tools once from the repository root:
+
+```powershell
+docker build -t ic-android-signer:local -f tools/Signer.Dockerfile tools
+./tools/Sign-Apk.ps1 -UnsignedApk ./app-release-unsigned.apk -OutputApk ./InnerCircle-Android-release.apk
+```
+
+The offline signer expects a PKCS#12 file named inner-circle.p12 (alias inner-circle) and a Windows DPAPI-protected SecureString exported as password.xml under %LOCALAPPDATA%/InnerCircle/AndroidSigning. It never generates a replacement key. Back up the encrypted keystore offline and keep its password separately in a password manager. The XML alone cannot restore access on another Windows account. On a replacement host, restore the original keystore, then use Read-Host -AsSecureString piped to Export-Clixml to provision password.xml under the new account.
+
+Pinned SHA-256 certificate fingerprint: `4d292423c1849fc40ce73fa02b1dab5922d5f573f8cb7c59aa99a4c8cc85c9ba`. Compare it with the previous signed release before distribution. The APK file hash changes on each update. Verify the package, increasing versionCode, signature, and a real upgrade over the last signed APK with a test chat. Confirm that old messages remain readable and linked devices are unchanged. Never publish an APK if any check fails.
