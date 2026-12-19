@@ -6,7 +6,7 @@
 
 With server 2026.12.21 and a signed-in, approved device, choose Inner Circle from Android Share. Review the destination, file names and sizes, edit the caption and tap Send. Text and links up to 4,000 characters and up to ten non-empty content streams with a known size of at most 2,000,000,000 bytes each are supported. Each attachment is a separate encrypted message. The first carries the caption.
 
-Try sharing from Photos, Files and a browser. Check a multi-file selection on a slow network. Retry in the same window after a dropped connection. Cancelling stops remaining work. Already delivered messages stay in the chat. Check the chat before starting a new share if confirmation was lost.
+Try sharing from Photos, Files and a browser. Check a multi-file selection on a slow network. The status shows the current file, its position in the batch, reading or acknowledged upload progress and a separate confirmation stage. If the operation stalls for two minutes the client closes the transfer window and shows a timeout. Retry in the same window after a dropped connection. Cancelling stops remaining work. Already delivered messages stay in the chat. Check the chat before starting a new share if confirmation was lost.
 
 ## Incoming calls · Android 2026.12.10
 

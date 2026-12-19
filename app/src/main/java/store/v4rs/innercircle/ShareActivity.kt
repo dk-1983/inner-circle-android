@@ -37,7 +37,10 @@ class ShareActivity : Activity() {
     private var busy = false
     private var port: JavaScriptReplyProxy? = null
     private var reading = false
-    private val timeout = Runnable { failure(R.string.share_timeout) }
+    private val timeout = Runnable {
+        failure(R.string.share_timeout)
+        releaseTransfer()
+    }
     private val count get() = content.items.size.coerceAtLeast(1)
     private fun dp(n: Int) = (n * resources.displayMetrics.density).toInt()
     private fun title(value: String, size: Float) = TextView(this).apply {
@@ -71,11 +74,14 @@ class ShareActivity : Activity() {
             accessibilityLiveRegion = View.ACCESSIBILITY_LIVE_REGION_POLITE
             setPadding(0, dp(8), 0, dp(8))
         }
-        bar = ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal)
+        bar = ProgressBar(this,null,android.R.attr.progressBarStyleHorizontal).apply {
+            progressTintList = android.content.res.ColorStateList.valueOf(0xffb9bfff.toInt())
+            indeterminateTintList = progressTintList
+        }
         column.addView(status)
         column.addView(bar)
         retry = button(R.string.share_retry) { resumeSending() }.apply { visibility = View.GONE }
-        cancel = button(android.R.string.cancel) { finish() }
+        cancel = button(android.R.string.cancel) { releaseTransfer(); finish() }
         column.addView(retry)
         column.addView(cancel)
         title(getString(R.string.share_choose),24f).setTextColor(0xffc4c6ff.toInt())
@@ -84,6 +90,7 @@ class ShareActivity : Activity() {
             return
         }
         notice(R.string.share_loading)
+        arm()
         val running = MainActivity.sharingSession.get() ?: NotificationService.current
         worker.execute {
             try {
@@ -106,7 +113,8 @@ class ShareActivity : Activity() {
                     it.isNull("requestState") || it.optString("requestState").isBlank()
                 }
                 runOnUiThread {
-                    if (isFinishing || isDestroyed) return@runOnUiThread
+                    if (isFinishing || isDestroyed || worker.isShutdown) return@runOnUiThread
+                    status.removeCallbacks(timeout)
                     session = current
                     content = data
                     recipients(chats)
@@ -167,12 +175,16 @@ class ShareActivity : Activity() {
 
     private fun notice(code: Int, percent: Int? = null) {
         status.setTextColor(Feedback.category(code).color)
-        status.text = when (code) {
+        val file = if (::content.isInitialized) content.items.getOrNull(confirmed) else null
+        val prefix = if (file != null && code != R.string.share_loading)
+            file.name.take(36) + (if (file.name.length > 36) "…" else "") + "\n" else ""
+        status.text = prefix + when (code) {
             R.string.share_upload -> getString(code,confirmed+1,count,percent)
             R.string.share_read -> getString(code,confirmed+1,count,percent)
             R.string.share_confirm -> getString(code,confirmed+1,count)
             else -> getString(code)
         }
+        bar.contentDescription = status.text
         bar.visibility = View.VISIBLE
         bar.isIndeterminate = percent == null
         if (percent != null) bar.progress = percent
@@ -203,13 +215,14 @@ class ShareActivity : Activity() {
     }
 
     private fun failure(code: Int, allowRetry: Boolean = false) {
-        if (isFinishing || isDestroyed) return
+        if (isFinishing || isDestroyed || worker.isShutdown) return
         busy = false
         status.removeCallbacks(timeout)
         bar.visibility = View.GONE
         status.setTextColor(Feedback.category(code).color)
         status.text = getString(code) + if (confirmed > 0) " " + getString(R.string.share_sent,confirmed,count) else ""
-        if (allowRetry) retry.visibility = View.VISIBLE
+        if (allowRetry && !reading) retry.visibility = View.VISIBLE
+        else if (reading) releaseTransfer()
     }
 
     private fun attach(view: ConversationView) {
@@ -222,6 +235,7 @@ class ShareActivity : Activity() {
             when (action) {
                 "init" -> if (port == null) {
                     port = reply
+                    if (content.items.isNotEmpty()) notice(if (content.items.first().size <= 4_000_000) R.string.share_read else R.string.share_upload, 0)
                     val files = JSONArray()
                     for (item in content.items) files.put(JSONObject().put("name",item.name).put("type",item.mime).put("size",item.size))
                     reply.postMessage(JSONObject().put("chat",dest).put("files",files).put("text",caption).toString())
@@ -239,7 +253,12 @@ class ShareActivity : Activity() {
                     status.text = getString(R.string.share_sent,count,count)
                     cancel.setText(android.R.string.ok)
                 }
-                "sent:$confirmed" -> if (confirmed < count) confirmed++
+                "sent:$confirmed" -> if (confirmed < count) {
+                    confirmed++
+                    content.items.getOrNull(confirmed)?.let {
+                        notice(if (it.size <= 4_000_000) R.string.share_read else R.string.share_upload, 0)
+                    }
+                }
                 else -> {
                     val fields = action.split(':')
                     if (fields.getOrNull(1)?.toIntOrNull() != confirmed) return@addWebMessageListener
@@ -284,13 +303,18 @@ class ShareActivity : Activity() {
     }
 
     override fun onDestroy() {
+        releaseTransfer()
+        super.onDestroy()
+    }
+
+    private fun releaseTransfer() {
         busy = false
         status.removeCallbacks(timeout)
+        if (worker.isShutdown) return
         worker.shutdownNow()
         thread { runCatching { input?.close() } }
         browser?.let { root.removeView(it); it.stopLoading(); it.destroy() }
         browser = null
         port = null
-        super.onDestroy()
     }
 }
