@@ -137,7 +137,10 @@ internal class ConversationView(
             evaluateJavascript("window.innerAndroidCall?.('${call.chat}','${call.id}','dismiss',false)", null)
     }
 
+    private val callAudio = CallAudio(activity)
+
     fun closeMedia() {
+        callAudio.release()
         while (mediaQueue.isNotEmpty()) mediaQueue.removeFirst().deny()
         finishMediaRequest(false)
     }
@@ -170,6 +173,9 @@ internal class ConversationView(
         val id = requestedChat?.let { UUID.fromString(it).toString() }
         settings.javaScriptEnabled = true
         if (onRecovery == null) MobileProof.attach(this, origin)
+        if (onRecovery == null && shareSetup == null) callAudio.attach(this, origin) {
+            PermissionRequest.RESOURCE_AUDIO_CAPTURE in approvedMedia
+        }
         shareSetup?.invoke(this)
         if (onAlerts != null || callTarget != null || shareSetup != null) settings.userAgentString += " InnerCircleAndroid/1"
         settings.domStorageEnabled = true
@@ -216,8 +222,10 @@ internal class ConversationView(
                 if (callTarget != null) {
                     if (allowCallMedia() && (callTarget.video || PermissionRequest.RESOURCE_VIDEO_CAPTURE !in request.resources) &&
                         mediaPermissions(request.resources).all { activity.checkSelfPermission(it) == PackageManager.PERMISSION_GRANTED })
+                    {
+                        approvedMedia.addAll(request.resources)
                         request.grant(request.resources)
-                    else request.deny()
+                    } else request.deny()
                     return
                 }
                 handleMedia(request)
@@ -234,6 +242,13 @@ internal class ConversationView(
         }
         var opened = false
         webViewClient = object : WebViewClient() {
+            override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                callAudio.release()
+            }
+            override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                callAudio.release()
+                return false
+            }
             override fun shouldOverrideUrlLoading(view: WebView, request: WebResourceRequest): Boolean {
                 val url = request.url
                 if ((shareSetup != null || callTarget != null) && url.toString() != "$origin/") return true

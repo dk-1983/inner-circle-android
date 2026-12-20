@@ -2,6 +2,8 @@
 
 # Inner Circle for Android
 
+2026.12.12 — с веб-клиентом 2026.12.8 нажмите имя в диалоге, выберите аудио или видео, затем «Звук». Выбор режима хранится локально. Android 12+ использует коммуникационные устройства, Android 8–11 — управление динамиком и Bluetooth SCO. Доступность зависит от телефона и гарнитуры. Проверьте входящий и исходящий вызовы, отключение гарнитуры, повторный звонок и возврат звука после завершения. Проверка — ./gradlew testDebugUnitTest assembleDebug.
+
 ## Android updates from 2026.12.11
 
 Install the signed APK from Releases. Keep the existing app and its data when updating. Each release must increase versionCode and retain the same signing certificate and package (store.v4rs.innercircle). Debug builds now use a separate package (store.v4rs.innercircle.debug) and cannot serve as the attested primary app.
