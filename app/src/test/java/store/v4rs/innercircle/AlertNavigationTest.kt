@@ -4,6 +4,19 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AlertNavigationTest {
+    @Test fun restoreNeedsPermissionAndAnUnexpiredOptedInAccount() {
+        val now = java.time.Instant.parse("2026-12-20T00:00:00Z")
+        val session = Session("https://inner.example","alex","fixture",now.plusSeconds(60))
+        val enabled: (String) -> Boolean = { it == "alerts:https://inner.example/alex" }
+        assertSame(session, eligibleAlertSession(session,true,now,enabled))
+        assertNull(eligibleAlertSession(null,true,now,enabled))
+        assertNull(eligibleAlertSession(session,false,now,enabled))
+        assertNull(eligibleAlertSession(session,true,session.expires,enabled))
+        assertNull(eligibleAlertSession(session,true,now) { false })
+        assertNull(eligibleAlertSession(Session(session.origin,"bob","fixture",session.expires),true,now,enabled))
+        assertNull(eligibleAlertSession(Session("https://other.example","alex","fixture",session.expires),true,now,enabled))
+    }
+
     @Test fun previewIsBoundedAndOptional() {
         assertNull(MessageCard.parse(null))
         assertNull(MessageCard.parse("null"))

@@ -12,6 +12,30 @@ import android.os.Looper
 import java.time.Instant
 import kotlin.concurrent.thread
 
+internal fun alertPreference(session: Session) = "alerts:" + session.origin + "/" + session.login
+
+internal fun eligibleAlertSession(saved: Session?, allowed: Boolean, now: Instant,
+                                 enabled: (String) -> Boolean): Session? =
+    saved?.takeIf { allowed && it.expires.isAfter(now) && enabled(alertPreference(it)) }
+
+private fun rememberedAlerts(context: Context): Session? {
+    if (!context.getSystemService(android.os.UserManager::class.java).isUserUnlocked) return null
+    val preferences = context.getSharedPreferences(MainActivity::class.java.simpleName, Context.MODE_PRIVATE)
+    val allowed = context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
+    if (!allowed) return null
+    return eligibleAlertSession(SessionStore(context).load(), allowed, Instant.now()) {
+        preferences.getBoolean(it, false)
+    }
+}
+
+class AlertRestartReceiver : android.content.BroadcastReceiver() {
+    override fun onReceive(context: Context, intent: Intent) {
+        if (intent.action != Intent.ACTION_BOOT_COMPLETED && intent.action != Intent.ACTION_MY_PACKAGE_REPLACED) return
+        if (NotificationService.current != null) return
+        rememberedAlerts(context)?.let { NotificationService.start(context, it) }
+    }
+}
+
 class NotificationService : Service() {
     companion object {
         private const val CONNECTION = "connection"
@@ -43,6 +67,8 @@ class NotificationService : Service() {
             current = session
             try {
                 context.startForegroundService(Intent(context, NotificationService::class.java))
+            } catch (failure: SecurityException) {
+                current = null
             } catch (failure: IllegalStateException) {
                 current = null
             }
@@ -145,18 +171,24 @@ class NotificationService : Service() {
                 manager.notify(event.key, 2, notification.build())
                 continue
             }
+            // Delivery must never wait for a suspended or detached WebView.
+            notification.setOnlyAlertOnce(true)
+            manager.notify(event.key, 2, notification.build())
             val ticket = Any()
             pendingCards[event.key] = ticket
-            view.preview(session,event) { raw ->
-                if (pendingCards[event.key] !== ticket) return@preview
-                pendingCards.remove(event.key)
-                if (current !== session || !session.expires.isAfter(Instant.now())) return@preview
-                val card = if (chatView.get() === view) MessageCard.parse(raw) else null
-                if (card != null) {
+            try {
+                view.preview(session,event) { raw ->
+                    if (pendingCards[event.key] !== ticket) return@preview
+                    pendingCards.remove(event.key)
+                    if (current !== session || !session.expires.isAfter(Instant.now())) return@preview
+                    val card = if (chatView.get() === view) MessageCard.parse(raw) else null
+                    if (card == null || manager.activeNotifications.none { it.id == 2 && it.tag == event.key }) return@preview
                     notification.setContentTitle(card.title).setContentText(card.body)
                     card.photo()?.let { notification.setLargeIcon(it) }
+                    manager.notify(event.key, 2, notification.build())
                 }
-                manager.notify(event.key, 2, notification.build())
+            } catch (_: RuntimeException) {
+                pendingCards.remove(event.key)
             }
         }
         displayed = events
@@ -172,19 +204,32 @@ class NotificationService : Service() {
         startForeground(1, connection(status))
         worker?.interrupt()
         display(emptySet())
+        if (intent == null && current == null) {
+            invalidateCalls()
+            current = rememberedAlerts(this)
+        }
         val session = current
-        if (session == null) stopSelf(startId)
-        else worker = thread(name = "Inner notifications") { listen(session, startId) }
-        return START_NOT_STICKY
+        if (session == null) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        worker = thread(name = "Inner notifications") { listen(session, startId) }
+        return START_STICKY
     }
 
     private fun listen(session: Session, startId: Int) {
         val api = InnerServer()
+        var admitted = false
         var v2 = true
         var tag: String? = null
         var delay = 1000L
         while (current === session && session.expires.isAfter(Instant.now()) && !Thread.currentThread().isInterrupted) {
             try {
+                if (!admitted) {
+                    if (api.requiresApproval(session)) break
+                    if (current !== session || Thread.currentThread().isInterrupted) return
+                    admitted = true
+                }
                 val snapshot = try {
                     api.alerts(session, tag, v2)
                 } catch (failure: HttpFailure) {

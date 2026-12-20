@@ -42,7 +42,7 @@
     <string name="link_device">Подключить устройство по QR-коду или ссылке</string>
     <string name="start_alerts">Включить фоновые уведомления</string>
     <string name="stop_alerts">Отключить фоновые уведомления</string>
-    <string name="alert_hint">Прямое соединение с вашим сервером Inner на время сеанса. Android покажет постоянное уведомление. Служба расходует заряд и мобильный трафик.</string>
+    <string name="alert_hint">Фоновое соединение расходует заряд и трафик. Для восстановления после обновления и перезагрузки выберите «Запомнить меня» при входе. После принудительной остановки откройте Inner снова.</string>
     <string name="alert_settings">Фоновые уведомления</string>
     <string name="system_alerts">Настройки уведомлений Android</string>
     <string name="alerts_on">Фоновая служба включена. Каналы сообщений и звонков можно проверить в настройках Android.</string>

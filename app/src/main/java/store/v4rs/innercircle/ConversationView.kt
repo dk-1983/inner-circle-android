@@ -58,8 +58,8 @@ internal class ConversationView(
         fun finish(value: String?) {
             if (!pending) return
             pending = false
-            ports[0].close()
-            callback(if (valid()) value else null)
+            runCatching { ports[0].close() }
+            callback(if (runCatching { valid() }.getOrDefault(false)) value else null)
         }
         ports[0].setWebMessageCallback(object : android.webkit.WebMessagePort.WebMessageCallback() {
             override fun onMessage(port: android.webkit.WebMessagePort, message: android.webkit.WebMessage) {

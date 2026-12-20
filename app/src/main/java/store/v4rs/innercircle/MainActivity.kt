@@ -243,7 +243,7 @@ class MainActivity : Activity() {
         }
     }
 
-    private fun preference(session: Session) = "alerts:" + session.origin + "/" + session.login
+    private fun preference(session: Session) = alertPreference(session)
 
     private var pendingAlerts: Session? = null
     private var alertsDialog: android.app.AlertDialog? = null
@@ -385,7 +385,15 @@ class MainActivity : Activity() {
     override fun onResume() {
         super.onResume()
         if (state.session?.expires?.isAfter(Instant.now()) == false) render()
-        else refreshAlerts()
+        else {
+            state.session?.takeIf { it === state.admitted }?.let { resumeAlerts(it) }
+            refreshAlerts()
+        }
+    }
+
+    private fun resumeAlerts(session: Session) {
+        if (notificationsAllowed() && getPreferences(MODE_PRIVATE).getBoolean(preference(session), false))
+            NotificationService.start(this, session)
     }
 
     @Deprecated("Framework Activity retention")
@@ -628,10 +636,7 @@ class MainActivity : Activity() {
                 }
                 return
             }
-            if (getPreferences(MODE_PRIVATE).getBoolean(preference(current), false) &&
-                notificationsAllowed()) {
-                NotificationService.start(this, current)
-            }
+            resumeAlerts(current)
             renderSection(current)
             return
         }
