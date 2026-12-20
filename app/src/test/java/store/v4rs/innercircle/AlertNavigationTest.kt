@@ -4,6 +4,13 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AlertNavigationTest {
+    @Test fun previewIsBoundedAndOptional() {
+        assertNull(MessageCard.parse(null))
+        assertNull(MessageCard.parse("null"))
+        assertNull(MessageCard.parse("x".repeat(65537)))
+        assertNull(MessageCard.parse("""{"title":"Test","body":"a\nb"}"""))
+        assertEquals("Photo",MessageCard.parse("""{"title":"Test","body":"Photo"}""")?.body)
+    }
     @Test fun onlyDirectTapsOnTheSelectedServerOpenControls() {
         val origin = "https://inner.example:8443"
         val url = "$origin/?notifications=native"

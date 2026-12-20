@@ -115,10 +115,13 @@ class NotificationService : Service() {
         return notification.build()
     }
 
+    private val pendingCards = mutableMapOf<String, Any>()
+
     private fun display(events: Set<Alert>, pickedUp: Set<String> = emptySet()) {
         answered = pickedUp
         ringing = events.filter { it.expires != null }.associateBy { it.id }
         for (old in displayed - events) {
+            pendingCards.remove(old.key)
             manager.cancel(old.key, 2)
             if (old.expires != null) chatView.get()?.dismissOffer(old)
         }
@@ -136,7 +139,25 @@ class NotificationService : Service() {
                 .setVisibility(Notification.VISIBILITY_PRIVATE)
                 .setCategory(if (call) Notification.CATEGORY_CALL else Notification.CATEGORY_MESSAGE)
             if (call) notification.setTimeoutAfter(45000)
-            manager.notify(event.key, 2, notification.build())
+            val session = current
+            val view = chatView.get()
+            if (call || session == null || view == null || pendingCards.size >= 3) {
+                manager.notify(event.key, 2, notification.build())
+                continue
+            }
+            val ticket = Any()
+            pendingCards[event.key] = ticket
+            view.preview(session,event) { raw ->
+                if (pendingCards[event.key] !== ticket) return@preview
+                pendingCards.remove(event.key)
+                if (current !== session || !session.expires.isAfter(Instant.now())) return@preview
+                val card = if (chatView.get() === view) MessageCard.parse(raw) else null
+                if (card != null) {
+                    notification.setContentTitle(card.title).setContentText(card.body)
+                    card.photo()?.let { notification.setLargeIcon(it) }
+                }
+                manager.notify(event.key, 2, notification.build())
+            }
         }
         displayed = events
     }
@@ -199,6 +220,7 @@ class NotificationService : Service() {
     }
 
     override fun onDestroy() {
+        pendingCards.clear()
         worker?.interrupt()
         main.removeCallbacksAndMessages(null)
         display(emptySet())

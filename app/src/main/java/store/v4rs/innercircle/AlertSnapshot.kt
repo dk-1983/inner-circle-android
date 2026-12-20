@@ -5,6 +5,28 @@ import java.time.Duration
 import java.time.Instant
 import java.util.UUID
 
+internal class MessageCard(val title: String, val body: String, private val avatar: String) {
+    companion object {
+        fun parse(raw: String?): MessageCard? = runCatching {
+            require(raw != null && raw.length <= 65536)
+            val data = org.json.JSONObject(raw)
+            val title = data.getString("title")
+            val body = data.getString("body")
+            require(title.length in 1..120 && body.length in 1..280)
+            require((title + body).none { it.isISOControl() })
+            MessageCard(title,body,data.optString("avatar"))
+        }.getOrNull()
+    }
+
+    fun photo(): android.graphics.Bitmap? = runCatching {
+        val bytes = android.util.Base64.decode(avatar,android.util.Base64.NO_WRAP)
+        val bounds = android.graphics.BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size,bounds)
+        require(bounds.outWidth == 96 && bounds.outHeight == 96 && bounds.outMimeType == "image/png")
+        android.graphics.BitmapFactory.decodeByteArray(bytes,0,bytes.size)
+    }.getOrNull()
+}
+
 internal data class Alert(
     val chat: String, val kind: String, val id: String,
     val expires: Instant? = null, val video: Boolean = false

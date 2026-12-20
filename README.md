@@ -2,6 +2,9 @@
 
 # Inner Circle for Android
 
+### Message previews
+Enable background notifications and choose Settings → Notification preview. With a matching live chat WebView, notifications show sender, available avatar and message type. Full also shows text or filenames, including potentially sensitive codes. Private hides the sender. If the view is unavailable or slow the service uses a generic alert. Calls bypass preview loading. Verify with a second account while minimized, after signing out and with the screen locked. Android lock screen visibility also depends on system settings.
+
 2026.12.12 — с веб-клиентом 2026.12.8 нажмите имя в диалоге, выберите аудио или видео, затем «Звук». Выбор режима хранится локально. Android 12+ использует коммуникационные устройства, Android 8–11 — управление динамиком и Bluetooth SCO. Доступность зависит от телефона и гарнитуры. Проверьте входящий и исходящий вызовы, отключение гарнитуры, повторный звонок и возврат звука после завершения. Проверка — ./gradlew testDebugUnitTest assembleDebug.
 
 ## Android updates from 2026.12.11

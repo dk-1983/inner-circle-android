@@ -33,7 +33,7 @@ internal fun mediaPermissions(resources: Array<out String>): List<String> = reso
 internal class ConversationView(
     private val activity: Activity,
     private val sessionOrigin: String,
-    sessionToken: String?,
+    private val sessionToken: String?,
     requestedChat: String?,
     devices: Boolean,
     language: String,
@@ -47,6 +47,30 @@ internal class ConversationView(
         const val MEDIA_REQUEST = 101
         const val PICK_FILE = 103
         const val TAKE_PHOTO = 104
+    }
+
+    fun preview(session: Session, event: Alert, callback: (String?) -> Unit) {
+        fun valid() = isAttachedToWindow && url == "$sessionOrigin/" &&
+            session.origin == sessionOrigin && session.token == sessionToken
+        if (!valid()) return callback(null)
+        val ports = createWebMessageChannel()
+        var pending = true
+        fun finish(value: String?) {
+            if (!pending) return
+            pending = false
+            ports[0].close()
+            callback(if (valid()) value else null)
+        }
+        ports[0].setWebMessageCallback(object : android.webkit.WebMessagePort.WebMessageCallback() {
+            override fun onMessage(port: android.webkit.WebMessagePort, message: android.webkit.WebMessage) {
+                finish(message.data)
+            }
+        })
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ finish(null) }, 1500)
+        val query = JSONObject().put("type","inner-alert").put("chat",event.chat).put("id",event.id)
+        runCatching {
+            postWebMessage(android.webkit.WebMessage(query.toString(),arrayOf(ports[1])), android.net.Uri.parse(sessionOrigin))
+        }.onFailure { finish(null) }
     }
 
     private var fileChoice: android.webkit.ValueCallback<Array<android.net.Uri>>? = null
@@ -177,7 +201,7 @@ internal class ConversationView(
             PermissionRequest.RESOURCE_AUDIO_CAPTURE in approvedMedia
         }
         shareSetup?.invoke(this)
-        if (onAlerts != null || callTarget != null || shareSetup != null) settings.userAgentString += " InnerCircleAndroid/1"
+        if (onAlerts != null || callTarget != null || shareSetup != null) settings.userAgentString += " InnerCircleAndroid/1 InnerCircleCards/1"
         settings.domStorageEnabled = true
         // Remote WebRTC tracks and the camera preview arrive after the initiating tap.
         settings.mediaPlaybackRequiresUserGesture = false
