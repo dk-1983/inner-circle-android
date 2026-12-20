@@ -4,6 +4,15 @@ import org.junit.Assert.*
 import org.junit.Test
 
 class AlertNavigationTest {
+    @Test fun badgeRequiresPermissionRunningServiceChannelsAndConnection() {
+        assertEquals("blocked", alertBadge(false,true,false,R.string.listening))
+        assertEquals("off", alertBadge(true,false,false,R.string.listening))
+        assertEquals("partial", alertBadge(true,true,true,R.string.listening))
+        assertEquals("starting", alertBadge(true,true,false,R.string.connecting))
+        assertEquals("offline", alertBadge(true,true,false,R.string.reconnecting))
+        assertEquals("on", alertBadge(true,true,false,R.string.listening))
+    }
+
     @Test fun restoreNeedsPermissionAndAnUnexpiredOptedInAccount() {
         val now = java.time.Instant.parse("2026-12-20T00:00:00Z")
         val session = Session("https://inner.example","alex","fixture",now.plusSeconds(60))

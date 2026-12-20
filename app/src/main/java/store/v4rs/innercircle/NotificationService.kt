@@ -36,8 +36,26 @@ class AlertRestartReceiver : android.content.BroadcastReceiver() {
     }
 }
 
+internal fun alertBadge(allowed: Boolean, running: Boolean, blocked: Boolean, status: Int): String = when {
+    !allowed -> "blocked"
+    !running -> "off"
+    blocked -> "partial"
+    status == R.string.listening -> "on"
+    status == R.string.connecting -> "starting"
+    else -> "offline"
+}
+
 class NotificationService : Service() {
     companion object {
+        private var connectionState = R.string.connecting
+        internal fun badge(context: Context, session: Session): String {
+            val manager = context.getSystemService(NOTIFICATION_SERVICE) as NotificationManager
+            val blocked = listOf(CONNECTION, MESSAGES, CALLS).any {
+                manager.getNotificationChannel(it)?.importance == NotificationManager.IMPORTANCE_NONE
+            }
+            return alertBadge(manager.areNotificationsEnabled(), current === session, blocked, connectionState)
+        }
+
         private const val CONNECTION = "connection"
         private const val MESSAGES = "messages"
         private const val CALLS = "calls"
@@ -64,6 +82,7 @@ class NotificationService : Service() {
         internal fun start(context: Context, session: Session) {
             if (current === session) return
             invalidateCalls()
+            connectionState = R.string.connecting
             current = session
             try {
                 context.startForegroundService(Intent(context, NotificationService::class.java))
@@ -109,6 +128,8 @@ class NotificationService : Service() {
     private fun updateStatus(text: Int) {
         if (status != text) {
             status = text
+            connectionState = text
+            chatView.get()?.publishAlerts()
             manager.notify(1, connection(text))
         }
     }
@@ -201,6 +222,7 @@ class NotificationService : Service() {
             NotificationChannel(CALLS, getString(R.string.calls), NotificationManager.IMPORTANCE_HIGH)
         ))
         status = R.string.connecting
+        connectionState = status
         startForeground(1, connection(status))
         worker?.interrupt()
         display(emptySet())
@@ -271,6 +293,7 @@ class NotificationService : Service() {
         display(emptySet())
         invalidateCalls()
         current = null
+        chatView.get()?.publishAlerts()
         super.onDestroy()
     }
 }

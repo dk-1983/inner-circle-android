@@ -2,6 +2,8 @@
 
 # Inner Circle for Android
 
+With web client 2026.12.9 or newer, Settings shows background notification status on the button. Green requires a live service, allowed notifications, enabled channels and a successful server poll. Check Android notification categories for partial availability. Turning the service off remains a local choice.
+
 ### Message previews
 Enable background notifications and choose Settings → Notification preview. With a matching live chat WebView, notifications show sender, available avatar and message type. Full also shows text or filenames, including potentially sensitive codes. Private hides the sender. If the view is unavailable or slow the service uses a generic alert. Calls bypass preview loading. Verify with a second account while minimized, after signing out and with the screen locked. Android lock screen visibility also depends on system settings.
 

@@ -49,6 +49,13 @@ internal class ConversationView(
         const val TAKE_PHOTO = 104
     }
 
+    var alertState: (() -> String)? = null
+    fun publishAlerts() {
+        if (!isAttachedToWindow || url != "$sessionOrigin/" || sessionToken == null) return
+        val code = alertState?.invoke() ?: return
+        postWebMessage(android.webkit.WebMessage("inner-alerts:$code"), android.net.Uri.parse(sessionOrigin))
+    }
+
     fun preview(session: Session, event: Alert, callback: (String?) -> Unit) {
         fun valid() = isAttachedToWindow && url == "$sessionOrigin/" &&
             session.origin == sessionOrigin && session.token == sessionToken
@@ -295,6 +302,7 @@ internal class ConversationView(
             }
 
             override fun onPageFinished(view: WebView, url: String) {
+                publishAlerts()
                 if (opened || id == null || url != "$origin/") return
                 // The bootstrap and the real page share a base URL; only the real page has this list.
                 evaluateJavascript("""

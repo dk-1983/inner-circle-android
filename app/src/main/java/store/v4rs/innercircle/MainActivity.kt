@@ -172,6 +172,7 @@ class MainActivity : Activity() {
             getSharedPreferences("interface", MODE_PRIVATE).getString("language", "") ?: "",
             onAlerts = if (state.admitted === current) ({ showAlertSettings(current) }) else null)
         conversation = screen
+        screen.alertState = { NotificationService.badge(this, current) }
         NotificationService.chatView = java.lang.ref.WeakReference(screen)
         setContentView(screen)
     }
@@ -268,6 +269,7 @@ class MainActivity : Activity() {
     }
 
     private fun refreshAlerts() {
+        conversation?.publishAlerts()
         val current = state.session ?: return
         if (current !== state.admitted) return
         alertsPanel?.let { renderAlerts(it, current) } ?: run {
