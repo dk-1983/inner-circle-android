@@ -2,12 +2,12 @@
 # Only run in an isolated CI checkout and disposable emulator.
 set -euo pipefail
 [[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_OS:-}" == Linux ]]
-export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
 image='system-images;android-33;google_apis;x86_64'
 sudo chown "$USER" /dev/kvm
 sdkmanager "$image" "emulator" >/dev/null
 echo no | avdmanager create avd --name pushcheck -k "$image" --force >/dev/null
-emulator @pushcheck -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim >"$RUNNER_TEMP/emulator.log" 2>&1 &
+emulator @pushcheck -no-window -no-audio -no-snapshot -gpu swiftshader -no-boot-anim >"$RUNNER_TEMP/emulator.log" 2>&1 &
 emu=$!
 trap 'kill "$emu" || true' EXIT
 export ANDROID_SERIAL=emulator-5554
@@ -37,6 +37,7 @@ KT
 ./gradlew --no-daemon assembleDebug
 timeout 180 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 2; done'
 adb shell input keyevent 82
+adb shell settings put global stay_on_while_plugged_in 0
 adb reverse tcp:18443 tcp:18443
 adb install -g app/build/outputs/apk/debug/app-debug.apk
 python3 tools/locked-push.py
