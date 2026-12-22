@@ -73,8 +73,11 @@ events = []
 wait(lambda:not posted("call/"+chat),"remote dismissal")
 adb("input","keyevent","223")
 wait(lambda:"mWakefulness=Asleep" in adb("dumpsys","power"),"screen off again")
-adb("am","broadcast","-n",pkg+"/store.v4rs.innercircle.ProcessLoss","-a","fixture.LOSS")
+adb("am","broadcast","--async","--receiver-foreground","-n",pkg+"/store.v4rs.innercircle.ProcessLoss","-a","fixture.LOSS")
 wait(lambda:adb("pidof",pkg,"||","true") != pid,"fixture process stopped")
 connected.clear()
 wait(lambda:adb("pidof",pkg,"||","true") not in ("",pid) and connected.is_set(),"sticky process recovery")
 assert "mWakefulness=Asleep" in adb("dumpsys","power")
+deadline = datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(seconds=45)
+events = [{"chat":chat,"id":"00000000-0000-4000-8000-000000000012","kind":"call.incoming","video":False,"incoming":True,"expiresAt":deadline.isoformat().replace("+00:00","Z")}]
+wait(lambda:posted("call/"+chat+"/00000000-0000-4000-8000-000000000012"),"new incoming call after process recovery")
