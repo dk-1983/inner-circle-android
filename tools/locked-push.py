@@ -43,6 +43,9 @@ def wait(check, label):
             print("PASS",label,flush=True)
             return
         time.sleep(1)
+    for line in adb("logcat","-d","-s","ActivityManager:I","AndroidRuntime:E").splitlines()[-200:]:
+        if pkg in line or "AndroidRuntime" in line:
+            print(line[:200])
     raise RuntimeError(label)
 
 server = http.server.ThreadingHTTPServer(("127.0.0.1",18443),Server)
@@ -60,12 +63,12 @@ pid = adb("pidof",pkg)
 assert pid.isdecimal()
 wait(lambda:adb("pidof",pkg,"||","true") != pid,"fixture process stopped")
 connected.clear()
-wait(lambda:connected.is_set() and adb("pidof",pkg,"||","true") not in ("",pid),"sticky process recovery")
+wait(lambda:adb("pidof",pkg,"||","true") not in ("",pid) and connected.is_set(),"sticky process recovery")
 assert "mWakefulness=Asleep" in adb("dumpsys","power")
 events = [{"chat":chat,"kind":"message.new","id":"1"}]
 wait(delivered.is_set,"background delivery without viewing")
 def posted(tag):
-    return any(pkg in line and tag in line and "NotificationRecord(" in line for line in adb("dumpsys","notification","--noredact").splitlines())
+    return any(pkg in line and tag in line and "NotificationRecord(" in line for line in adb("dumpsys","notification","--noredact").split("Archive (")[0].splitlines())
 wait(lambda:posted("message/"+chat),"message notification")
 deadline = datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(seconds=45)
 events = [{"chat":chat,"id":call,"kind":"call.incoming","video":False,"incoming":True,"expiresAt":deadline.isoformat()}]

@@ -35,6 +35,7 @@ class Fixture : android.app.Activity() {
         val s = Session("https://localhost:18443","test","dummy",java.time.Instant.now().plusSeconds(600))
         SessionStore(this).save(s)
         getSharedPreferences("MainActivity",MODE_PRIVATE).edit().putBoolean(alertPreference(s),true).commit()
+        check(rememberedAlerts(this)?.login == s.login)
         NotificationService.start(this,s)
         android.os.Handler(mainLooper).postDelayed({
             if (!(getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive)
