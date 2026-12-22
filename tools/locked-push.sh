@@ -36,6 +36,10 @@ class Fixture : android.app.Activity() {
         SessionStore(this).save(s)
         getSharedPreferences("MainActivity",MODE_PRIVATE).edit().putBoolean(alertPreference(s),true).commit()
         NotificationService.start(this,s)
+        android.os.Handler(mainLooper).postDelayed({
+            if (!(getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive)
+                android.os.Process.killProcess(android.os.Process.myPid())
+        }, 15000)
         window.decorView.postDelayed({finishAndRemoveTask()},1500)
     }
 }
