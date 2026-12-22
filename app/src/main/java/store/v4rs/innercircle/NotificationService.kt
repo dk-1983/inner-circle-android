@@ -316,9 +316,7 @@ class NotificationService : Service() {
         startNumber = startId
         refreshConnection()
         WakeBinding.register(applicationContext, session)
-        // Redeliver the empty start intent after process loss. Session and opt-in
-        // are always reloaded locally, never passed through the intent.
-        return START_REDELIVER_INTENT
+        return START_STICKY
     }
 
     private fun listen(session: Session, startId: Int) {

@@ -61,10 +61,6 @@ adb("input","keyevent","223")
 wait(lambda:"mWakefulness=Asleep" in adb("dumpsys","power"),"screen off")
 pid = adb("pidof",pkg)
 assert pid.isdecimal()
-wait(lambda:adb("pidof",pkg,"||","true") != pid,"fixture process stopped")
-connected.clear()
-wait(lambda:adb("pidof",pkg,"||","true") not in ("",pid) and connected.is_set(),"sticky process recovery")
-assert "mWakefulness=Asleep" in adb("dumpsys","power")
 events = [{"chat":chat,"kind":"message.new","id":"1"}]
 wait(delivered.is_set,"background delivery without viewing")
 def posted(tag):
@@ -75,3 +71,8 @@ events = [{"chat":chat,"id":call,"kind":"call.incoming","video":False,"incoming"
 wait(lambda:posted("call/"+chat),"incoming call notification")
 events = []
 wait(lambda:not posted("call/"+chat),"remote dismissal")
+adb("input","keyevent","223")
+wait(lambda:adb("pidof",pkg,"||","true") != pid,"fixture process stopped")
+connected.clear()
+wait(lambda:adb("pidof",pkg,"||","true") not in ("",pid) and connected.is_set(),"sticky process recovery")
+assert "mWakefulness=Asleep" in adb("dumpsys","power")
