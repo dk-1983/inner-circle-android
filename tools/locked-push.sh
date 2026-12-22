@@ -6,7 +6,10 @@ export PATH="$ANDROID_HOME/cmdline-tools/latest/bin:$ANDROID_HOME/emulator:$ANDR
 image='system-images;android-33;google_apis;x86_64'
 sudo chown "$USER" /dev/kvm
 sdkmanager "$image" "emulator" >/dev/null
+export ANDROID_AVD_HOME="$RUNNER_TEMP/avd"
+mkdir -p "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd --name pushcheck -k "$image" --force >/dev/null
+emulator -list-avds | grep -Fx pushcheck
 adb start-server
 emulator -avd pushcheck -port 5554 -accel on -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-metrics -no-boot-anim >"$RUNNER_TEMP/emulator.log" 2>&1 &
 emu=$!
