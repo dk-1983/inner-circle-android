@@ -11,7 +11,7 @@ mkdir -p "$ANDROID_AVD_HOME"
 echo no | avdmanager create avd --name pushcheck -k "$image" --force >/dev/null
 emulator -list-avds | grep -Fx pushcheck
 adb start-server
-emulator -avd pushcheck -port 5554 -accel on -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-metrics -no-boot-anim >"$RUNNER_TEMP/emulator.log" 2>&1 &
+emulator -avd pushcheck -memory 2048 -port 5554 -accel on -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-metrics -no-boot-anim >"$RUNNER_TEMP/emulator.log" 2>&1 &
 emu=$!
 trap 'if (( $? )); then adb devices; tail -40 "$RUNNER_TEMP/emulator.log"; fi; kill "$emu" || true' EXIT
 sleep 5
