@@ -64,14 +64,16 @@ assert pid.isdecimal()
 events = [{"chat":chat,"kind":"message.new","id":"1"}]
 wait(delivered.is_set,"background delivery without viewing")
 def posted(tag):
-    return any(pkg in line and tag in line and "NotificationRecord(" in line for line in adb("dumpsys","notification","--noredact").split("Archive (")[0].splitlines())
+    return any(pkg in line and tag in line for line in adb("cmd","notification","list").splitlines())
 wait(lambda:posted("message/"+chat),"message notification")
 deadline = datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(seconds=45)
-events = [{"chat":chat,"id":call,"kind":"call.incoming","video":False,"incoming":True,"expiresAt":deadline.isoformat()}]
+events = [{"chat":chat,"id":call,"kind":"call.incoming","video":False,"incoming":True,"expiresAt":deadline.isoformat().replace("+00:00","Z")}]
 wait(lambda:posted("call/"+chat),"incoming call notification")
 events = []
 wait(lambda:not posted("call/"+chat),"remote dismissal")
 adb("input","keyevent","223")
+wait(lambda:"mWakefulness=Asleep" in adb("dumpsys","power"),"screen off again")
+adb("am","broadcast","-n",pkg+"/store.v4rs.innercircle.ProcessLoss","-a","fixture.LOSS")
 wait(lambda:adb("pidof",pkg,"||","true") != pid,"fixture process stopped")
 connected.clear()
 wait(lambda:adb("pidof",pkg,"||","true") not in ("",pid) and connected.is_set(),"sticky process recovery")

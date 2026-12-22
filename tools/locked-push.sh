@@ -25,10 +25,17 @@ cat > "$dir/res/xml/test_network.xml" <<'XML'
 <network-security-config><domain-config><domain>localhost</domain><trust-anchors><certificates src="@raw/localca"/></trust-anchors></domain-config></network-security-config>
 XML
 cat > "$dir/AndroidManifest.xml" <<'XML'
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:networkSecurityConfig="@xml/test_network"><activity android:name=".Fixture" android:exported="true"/></application></manifest>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:networkSecurityConfig="@xml/test_network"><receiver android:name=".ProcessLoss" android:exported="true"/><activity android:name=".Fixture" android:exported="true"/></application></manifest>
 XML
 cat > "$dir/java/Fixture.kt" <<'KT'
 package store.v4rs.innercircle
+class ProcessLoss : android.content.BroadcastReceiver() {
+    override fun onReceive(context: android.content.Context, intent: android.content.Intent) {
+        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({
+            android.os.Process.killProcess(android.os.Process.myPid())
+        }, 500)
+    }
+}
 class Fixture : android.app.Activity() {
     override fun onResume() {
         super.onResume()
@@ -37,10 +44,6 @@ class Fixture : android.app.Activity() {
         getSharedPreferences("MainActivity",MODE_PRIVATE).edit().putBoolean(alertPreference(s),true).commit()
         check(rememberedAlerts(this)?.login == s.login)
         NotificationService.start(this,s)
-        android.os.Handler(mainLooper).postDelayed({
-            if (!(getSystemService(POWER_SERVICE) as android.os.PowerManager).isInteractive)
-                android.os.Process.killProcess(android.os.Process.myPid())
-        }, 40000)
         window.decorView.postDelayed({finishAndRemoveTask()},1500)
     }
 }
