@@ -50,6 +50,21 @@ internal object WakeBinding {
         }
     }
 
+    // A Firebase token can rotate while the activity and listener are both gone.
+    // Registration does not need (and may not be allowed) to start a foreground service.
+    fun rotate(c: Context, s: Session, token: String) {
+        fun eligible() = (NotificationService.current ?: rememberedAlerts(c))?.let {
+            it.origin == s.origin && it.token == s.token
+        } == true
+        val task = worker.submit {
+            if (eligible()) runCatching {
+                val id = InnerServer().bindWake(s,token)
+                if (eligible()) prefs(c).edit().clear().putString(key(s),id).apply()
+            }
+        }
+        runCatching { task.get(5, java.util.concurrent.TimeUnit.SECONDS) }
+    }
+
     fun remove(c: Context, s: Session) {
         prefs(c).edit().clear().apply()
         worker.execute { runCatching { InnerServer().unbindWake(s) } }
@@ -59,8 +74,7 @@ internal object WakeBinding {
 class WakeService : FirebaseMessagingService() {
     override fun onNewToken(token: String) {
         val session = NotificationService.current ?: rememberedAlerts(this) ?: return
-        if (NotificationService.current === session) WakeBinding.register(applicationContext, session)
-        else Handler(Looper.getMainLooper()).post { NotificationService.restore(applicationContext, session) }
+        WakeBinding.rotate(applicationContext,session,token)
     }
 
     override fun onMessageReceived(message: RemoteMessage) {
@@ -68,9 +82,14 @@ class WakeService : FirebaseMessagingService() {
         val s = NotificationService.current ?: rememberedAlerts(app) ?: return
         if (!validWake(message.data, WakeBinding.binding(app,s), Instant.now().epochSecond)) return
         if (NotificationService.current == null && message.priority != RemoteMessage.PRIORITY_HIGH) return
+        // Keep the callback alive until the main thread has requested the service.
+        val started = java.util.concurrent.CountDownLatch(1)
         Handler(Looper.getMainLooper()).post {
-            if (validWake(message.data, WakeBinding.binding(app,s), Instant.now().epochSecond))
-                NotificationService.restore(app,s)
+            try {
+                if (validWake(message.data, WakeBinding.binding(app,s), Instant.now().epochSecond))
+                    NotificationService.restore(app,s)
+            } finally { started.countDown() }
         }
+        started.await(2, java.util.concurrent.TimeUnit.SECONDS)
     }
 }
