@@ -1,0 +1,42 @@
+#!/usr/bin/env bash
+# Only run in an isolated CI checkout and disposable emulator.
+set -euo pipefail
+[[ "${GITHUB_ACTIONS:-}" == true && "${RUNNER_OS:-}" == Linux ]]
+export PATH="$ANDROID_HOME/emulator:$ANDROID_HOME/platform-tools:$PATH"
+image='system-images;android-33;google_apis;x86_64'
+sudo chown "$USER" /dev/kvm
+sdkmanager "$image" "emulator" >/dev/null
+echo no | avdmanager create avd --name pushcheck -k "$image" --force >/dev/null
+emulator @pushcheck -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-boot-anim >"$RUNNER_TEMP/emulator.log" 2>&1 &
+emu=$!
+trap 'kill "$emu" || true' EXIT
+export ANDROID_SERIAL=emulator-5554
+# Local test CA only in the temporary debug source set. Never uploaded.
+dir=app/src/debug
+mkdir -p "$dir"/{res/raw,res/xml,java}
+openssl req -x509 -newkey rsa:2048 -nodes -days 1 -subj '/CN=localhost' -addext "subjectAltName=DNS:localhost" -keyout "$RUNNER_TEMP/key.pem" -out "$dir/res/raw/localca.pem" 2>/dev/null
+cat > "$dir/res/xml/test_network.xml" <<'XML'
+<network-security-config><domain-config><domain>localhost</domain><trust-anchors><certificates src="@raw/localca"/></trust-anchors></domain-config></network-security-config>
+XML
+cat > "$dir/AndroidManifest.xml" <<'XML'
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:networkSecurityConfig="@xml/test_network"><activity android:name=".Fixture" android:exported="true"/></application></manifest>
+XML
+cat > "$dir/java/Fixture.kt" <<'KT'
+package store.v4rs.innercircle
+class Fixture : android.app.Activity() {
+    override fun onResume() {
+        super.onResume()
+        val s = Session("https://localhost:18443","test","dummy",java.time.Instant.now().plusSeconds(600))
+        SessionStore(this).save(s)
+        getSharedPreferences("MainActivity",MODE_PRIVATE).edit().putBoolean(alertPreference(s),true).commit()
+        NotificationService.start(this,s)
+        window.decorView.postDelayed({finishAndRemoveTask()},1500)
+    }
+}
+KT
+./gradlew --no-daemon assembleDebug
+timeout 180 bash -c 'until adb shell getprop sys.boot_completed 2>/dev/null | grep -q 1; do sleep 2; done'
+adb shell input keyevent 82
+adb reverse tcp:18443 tcp:18443
+adb install -g app/build/outputs/apk/debug/app-debug.apk
+python3 tools/locked-push.py

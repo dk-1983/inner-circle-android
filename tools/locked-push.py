@@ -1,0 +1,75 @@
+"""Transient HTTPS fixture for an isolated CI emulator, without Firebase."""
+import datetime, hashlib, http.server, json, os, ssl, subprocess, threading, time
+
+pkg = "store.v4rs.innercircle.debug"
+chat = "00000000-0000-4000-8000-000000000010"
+call = "00000000-0000-4000-8000-000000000011"
+events = []
+connected = threading.Event()
+delivered = threading.Event()
+
+class Server(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *args):
+        pass
+    def do_GET(self):
+        if self.path.endswith("/session"):
+            data = {}
+        elif self.path.endswith("/events"):
+            connected.set()
+            time.sleep(.4)
+            data = events
+        elif self.path.endswith("/inbox"):
+            data = [] if not events or delivered.is_set() else [{"chat": chat, "sequence":"1","envelope":{"ciphertext":"YQ=="}}]
+        else:
+            return self.send_error(404)
+        body = json.dumps(data).encode()
+        self.send_response(200)
+        self.send_header("ETag", '"'+hashlib.sha256(body).hexdigest()+'"')
+        self.end_headers()
+        self.wfile.write(body)
+    def do_POST(self):
+        data = json.loads(self.rfile.read(int(self.headers["Content-Length"])))
+        if self.path.endswith("/receipts") and data == {"delivered":["1"]}:
+            delivered.set()
+        self.send_response(204)
+        self.end_headers()
+
+def adb(*args):
+    return subprocess.check_output(["adb","shell",*args],text=True,timeout=12).strip()
+
+def wait(check, label):
+    for _ in range(60):
+        if check():
+            print("PASS",label,flush=True)
+            return
+        time.sleep(1)
+    raise RuntimeError(label)
+
+server = http.server.ThreadingHTTPServer(("127.0.0.1",18443),Server)
+context = ssl.SSLContext(ssl.PROTOCOL_TLS_SERVER)
+context.load_cert_chain("app/src/debug/res/raw/localca.pem", os.environ["RUNNER_TEMP"]+"/key.pem")
+server.socket = context.wrap_socket(server.socket,server_side=True)
+threading.Thread(target=server.serve_forever,daemon=True).start()
+assert adb("getprop","ro.kernel.qemu") == "1"
+adb("am","start","-W","-n",pkg+"/store.v4rs.innercircle.Fixture")
+wait(connected.is_set,"listener connected")
+time.sleep(3)
+adb("input","keyevent","223")
+wait(lambda:"mWakefulness=Asleep" in adb("dumpsys","power"),"screen off")
+pid = adb("pidof",pkg)
+assert pid.isdecimal()
+adb("run-as",pkg,"kill","-9",pid)
+time.sleep(1)
+connected.clear()
+wait(lambda:connected.is_set() and adb("pidof",pkg) not in ("",pid),"sticky process recovery")
+assert "mWakefulness=Asleep" in adb("dumpsys","power")
+events = [{"chat":chat,"kind":"message.new","id":"1"}]
+wait(delivered.is_set,"background delivery without viewing")
+def posted(tag):
+    return any(pkg in line and tag in line and "NotificationRecord(" in line for line in adb("dumpsys","notification","--noredact").splitlines())
+wait(lambda:posted("message/"+chat),"message notification")
+deadline = datetime.datetime.now(datetime.timezone.utc)+datetime.timedelta(seconds=45)
+events = [{"chat":chat,"id":call,"kind":"call.incoming","video":False,"incoming":True,"expiresAt":deadline.isoformat()}]
+wait(lambda:posted("call/"+chat),"incoming call notification")
+events = []
+wait(lambda:not posted("call/"+chat),"remote dismissal")
