@@ -36,6 +36,25 @@ jobs:
           path: app/build/outputs/apk/release/app-release-unsigned.apk
           if-no-files-found: error
 
+      - name: Verify Firebase release locally on runner
+        if: github.event_name == 'push' && github.ref == 'refs/heads/codex/incoming-calls'
+        env:
+          CLIENT_CONFIG: ${{ secrets.ANDROID_GOOGLE_SERVICES_B64 }}
+        run: |
+          set -euo pipefail
+          test -n "$CLIENT_CONFIG"
+          umask 077
+          mkdir -p app/src/release
+          config=app/src/release/google-services.json
+          trap 'rm -f "$config"' EXIT
+          printf '%s' "$CLIENT_CONFIG" | base64 --decode > "$config"
+          unset CLIENT_CONFIG
+          jq -e '.project_info.project_id == "inner-circle-e3fcf" and any(.client[]; .client_info.android_client_info.package_name == "store.v4rs.innercircle")' "$config" > /dev/null
+          ./gradlew --no-daemon assembleRelease
+          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump resources app/build/outputs/apk/release/app-release-unsigned.apk > "$RUNNER_TEMP/firebase-resources"
+          grep -q ':string/google_app_id:' "$RUNNER_TEMP/firebase-resources"
+          grep -q ':string/gcm_defaultSenderId:' "$RUNNER_TEMP/firebase-resources"
+
   locked:
     runs-on: ubuntu-latest
     timeout-minutes: 18
