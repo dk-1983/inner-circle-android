@@ -7,9 +7,12 @@ image='system-images;android-33;google_apis;x86_64'
 sudo chown "$USER" /dev/kvm
 sdkmanager "$image" "emulator" >/dev/null
 echo no | avdmanager create avd --name pushcheck -k "$image" --force >/dev/null
-emulator @pushcheck -no-window -no-audio -no-snapshot -gpu swiftshader -no-boot-anim >"$RUNNER_TEMP/emulator.log" 2>&1 &
+adb start-server
+emulator -avd pushcheck -port 5554 -accel on -no-window -no-audio -no-snapshot -gpu swiftshader_indirect -no-metrics -no-boot-anim >"$RUNNER_TEMP/emulator.log" 2>&1 &
 emu=$!
-trap 'kill "$emu" || true' EXIT
+trap 'if (( $? )); then adb devices; tail -40 "$RUNNER_TEMP/emulator.log"; fi; kill "$emu" || true' EXIT
+sleep 5
+kill -0 "$emu"
 export ANDROID_SERIAL=emulator-5554
 # Local test CA only in the temporary debug source set. Never uploaded.
 dir=app/src/debug
