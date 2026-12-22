@@ -47,6 +47,8 @@ internal fun alertBadge(allowed: Boolean, running: Boolean, blocked: Boolean, st
 
 class NotificationService : Service() {
     companion object {
+        internal var transport = R.string.connecting
+            private set
         private var connectionState = R.string.connecting
         internal fun badge(context: Context, session: Session): String {
             val manager = context.getSystemService(NOTIFICATION_SERVICE) as NotificationManager
@@ -85,6 +87,7 @@ class NotificationService : Service() {
             if (current === session) return
             invalidateCalls()
             connectionState = R.string.connecting
+            transport = R.string.connecting
             current = session
             try {
                 context.startForegroundService(Intent(context, NotificationService::class.java))
@@ -113,6 +116,7 @@ class NotificationService : Service() {
     private val manager by lazy { getSystemService(NOTIFICATION_SERVICE) as NotificationManager }
     private var worker: Thread? = null
     private var startNumber = 0
+    private val wakes = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val receipts = java.util.concurrent.Executors.newSingleThreadExecutor()
     private val pending = java.util.concurrent.atomic.AtomicBoolean()
     private var retry = false
@@ -141,10 +145,13 @@ class NotificationService : Service() {
         retry = false
         receipts.execute {
             try {
-                InnerServer().receivePending(session) { current === session && !Thread.currentThread().isInterrupted }
-            } catch (_: Exception) {
-                // Retry transient failures without blocking the call listener.
-                main.postDelayed({ if (current === session && live === this) receive(session) }, 60000L)
+                if (InnerServer().receivePending(session) { current === session && !Thread.currentThread().isInterrupted }) {
+                    main.post { if (current === session && live === this) retry = true }
+                }
+            } catch (e: Exception) {
+                if (e !is HttpFailure || e.status !in listOf(401,403,404)) {
+                    main.post { scheduleRetry(session) }
+                }
             } finally {
                 main.post {
                     pending.set(false)
@@ -152,6 +159,14 @@ class NotificationService : Service() {
                 }
             }
         }
+    }
+    private var scheduled: Runnable? = null
+    private fun scheduleRetry(session: Session) {
+        if (live !== this || current !== session || scheduled != null) return
+        scheduled = Runnable {
+            scheduled = null
+            if (live === this && current === session) receive(session)
+        }.also { main.postDelayed(it,15000L) }
     }
     private var displayed = emptySet<Alert>()
     private var status = 0
@@ -262,6 +277,17 @@ class NotificationService : Service() {
                 pendingCards.remove(event.key)
             }
         }
+        // Suppress only our own pending fallback, never other devices or a newer event.
+        val session = current
+        if (session != null && WakeBinding.binding(this,session) != null) {
+            val fresh = (events - displayed).sortedByDescending { it.kind == "call" }
+            if (fresh.isNotEmpty()) wakes.execute {
+                for (event in fresh) {
+                    if (current !== session || Thread.currentThread().isInterrupted) break
+                    runCatching { InnerServer().acknowledgeWake(session,event) }
+                }
+            }
+        }
         displayed = events
     }
 
@@ -275,8 +301,10 @@ class NotificationService : Service() {
         connectionState = status
         startForeground(1, connection(status))
         worker?.interrupt()
+        scheduled?.let { main.removeCallbacks(it) }
+        scheduled = null
         display(emptySet())
-        if (intent == null && current == null) {
+        if (current == null) {
             invalidateCalls()
             current = rememberedAlerts(this)
         }
@@ -294,7 +322,25 @@ class NotificationService : Service() {
     private fun listen(session: Session, startId: Int) {
         val listener = Thread.currentThread()
         val api = InnerServer()
+        var tryStreamAt = 0L
         var nextRegister = android.os.SystemClock.elapsedRealtime() + 60000L
+        fun publish(snapshot: AlertSnapshot?, source: Int) {
+            if (!session.expires.isAfter(Instant.now())) throw HttpFailure(401)
+            main.post {
+                if (worker !== listener || current !== session || !session.expires.isAfter(Instant.now())) return@post
+                val now = android.os.SystemClock.elapsedRealtime()
+                if (now >= nextRegister) {
+                    WakeBinding.register(applicationContext, session)
+                    nextRegister = now + if (WakeBinding.binding(this,session) == null) 300000L else 21600000L
+                }
+                transport = source
+                updateStatus(R.string.listening)
+                if (snapshot != null) {
+                    display(snapshot.events.filterTo(mutableSetOf()) { it.expires == null || it.remaining(Instant.now()) > 0 }, snapshot.answered)
+                    receive(session)
+                }
+            }
+        }
         var admitted = false
         var v2 = true
         var tag: String? = null
@@ -306,6 +352,19 @@ class NotificationService : Service() {
                     if (current !== session || Thread.currentThread().isInterrupted) return
                     admitted = true
                 }
+                // Fetch immediately on cold start or FCM wake. Never wait for a
+                // proxy to accept Upgrade before showing a current call.
+                if (tag != null && v2 && android.os.SystemClock.elapsedRealtime() >= tryStreamAt) {
+                    try {
+                        InnerPush.listen(session) { publish(it,R.string.push_socket) }
+                    } catch (_: InterruptedException) {
+                        return
+                    } catch (_: Exception) {
+                        tryStreamAt = android.os.SystemClock.elapsedRealtime() + 120000L
+                        tag = null
+                    }
+                    if (current !== session || Thread.currentThread().isInterrupted) return
+                }
                 val snapshot = try {
                     api.alerts(session, tag, v2)
                 } catch (failure: HttpFailure) {
@@ -313,27 +372,17 @@ class NotificationService : Service() {
                     v2 = false
                     api.alerts(session, null)
                 }
-                main.post {
-                    if (worker === listener && current === session && session.expires.isAfter(Instant.now())) {
-                        if (android.os.SystemClock.elapsedRealtime() >= nextRegister) {
-                            WakeBinding.register(applicationContext, session)
-                            nextRegister = android.os.SystemClock.elapsedRealtime() +
-                                if (WakeBinding.binding(this,session) == null) 300000L else 21600000L
-                        }
-                        updateStatus(R.string.listening)
-                        if (snapshot != null) {
-                            display(snapshot.events.filterTo(mutableSetOf()) { it.expires == null || it.remaining(Instant.now()) > 0 }, snapshot.answered)
-                            receive(session)
-                        }
-                    }
-                }
+                publish(snapshot,R.string.push_poll)
                 if (snapshot != null) tag = snapshot.tag
                 delay = 1000L
             } catch (failure: Exception) {
                 if (failure is HttpFailure && failure.status in listOf(401, 403)) break
                 val unavailable = failure is HttpFailure && failure.status in listOf(403, 404)
                 main.post {
-                    if (worker === listener && current === session) updateStatus(if (unavailable) R.string.unavailable else R.string.reconnecting)
+                    if (worker === listener && current === session) {
+                        transport = if (unavailable) R.string.unavailable else R.string.reconnecting
+                        updateStatus(transport)
+                    }
                 }
                 try {
                     Thread.sleep(if (unavailable) 60000L else delay)
@@ -351,6 +400,7 @@ class NotificationService : Service() {
     override fun onDestroy() {
         live = null
         runCatching { network.unregisterNetworkCallback(changes) }
+        wakes.shutdownNow()
         receipts.shutdownNow()
         pendingCards.clear()
         worker?.interrupt()

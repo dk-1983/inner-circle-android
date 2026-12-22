@@ -168,24 +168,31 @@ internal class InnerServer(
         } finally { http.disconnect() }
     }
 
+    fun acknowledgeWake(session: Session, event: Alert) {
+        val body = JSONObject().put("chat", event.chat)
+        if (event.kind == "call") body.put("call",event.id) else body.put("sequence",event.id)
+        submit(session, "push/received", "POST", body)
+    }
+
     fun bindWake(session: Session, token: String): String =
         JSONObject(submit(session, "push/android", "PUT", JSONObject().put("token", token))).getString("binding")
 
     fun unbindWake(session: Session) { submit(session, "push/subscription", "DELETE", null) }
 
     // Only acknowledge envelopes actually received. Never advance viewed or openedThrough.
-    fun receivePending(session: Session, active: () -> Boolean) {
+    fun receivePending(session: Session, active: () -> Boolean): Boolean {
         repeat(4) {
-            if (!active()) return
+            if (!active()) return false
             val rows = org.json.JSONArray(read(session, "/api/v1/push/inbox"))
-            if (rows.length() == 0) return
+            if (rows.length() == 0) return false
             val groups = deliveryGroups(rows)
             for ((chat, ids) in groups) {
-                if (!active()) return
+                if (!active()) return false
                 submit(session, "chats/$chat/receipts", "POST", JSONObject().put("delivered", org.json.JSONArray(ids)))
             }
-            if (rows.length() < 16) return
+            if (rows.length() < 16) return false
         }
+        return true
     }
 
     fun signOut(session: Session) {

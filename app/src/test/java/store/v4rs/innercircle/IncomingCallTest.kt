@@ -27,6 +27,16 @@ class IncomingCallTest {
     private val ring = """{"kind":"call.incoming","chat":"$chat","id":"$id","incoming":true,"video":true,"expiresAt":"2026-12-19T15:00:12Z"}"""
     private fun snapshot(body: String) = AlertSnapshot.parse(tag, "[$body]", true, now)
 
+    @Test fun streamRequiresSnapshotAndRejectsHeartbeatGaps() {
+        val frames = PushFrames()
+        val heartbeat = org.json.JSONObject().put("tag",tag)
+        assertTrue(runCatching { frames.accept(heartbeat.toString()) }.isFailure)
+        val start = org.json.JSONObject().put("tag",tag).put("events",org.json.JSONArray())
+        assertTrue(frames.accept(start.toString())!!.events.isEmpty())
+        assertNull(frames.accept(heartbeat.toString()))
+        assertTrue(runCatching { frames.accept(heartbeat.put("tag",tag.replace("a","b")).toString()) }.isFailure)
+    }
+
     @Test fun callsAreScopedAndBounded() {
         val event = snapshot("$ring,$ring").events.single()
         assertTrue(event.video)

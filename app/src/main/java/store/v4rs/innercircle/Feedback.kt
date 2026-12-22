@@ -8,10 +8,10 @@ internal enum class Feedback(val color: Int) {
 
     companion object {
         fun category(message: Int) = when (message) {
-            R.string.wake_bound, R.string.share_sent, R.string.call_connected, R.string.alerts_on, R.string.password_saved -> SUCCESS
-            R.string.restricted_hint, R.string.call_channel_hint, R.string.share_restart, R.string.share_login, R.string.share_key, R.string.call_unlock, R.string.call_permission, R.string.fullscreen_hint, R.string.notifications_denied -> WARNING
+            R.string.push_socket, R.string.push_poll, R.string.wake_bound, R.string.share_sent, R.string.call_connected, R.string.alerts_on, R.string.password_saved -> SUCCESS
+            R.string.wake_remember, R.string.reconnecting, R.string.restricted_hint, R.string.call_channel_hint, R.string.share_restart, R.string.share_login, R.string.share_key, R.string.call_unlock, R.string.call_permission, R.string.fullscreen_hint, R.string.notifications_denied -> WARNING
             R.string.expired, R.string.save_failed, R.string.rate, R.string.approval_required -> WARNING
-            R.string.wake_direct, R.string.share_read, R.string.share_upload, R.string.share_confirm, R.string.share_loading,
+            R.string.connecting, R.string.wake_direct, R.string.share_read, R.string.share_upload, R.string.share_confirm, R.string.share_loading,
             R.string.call_alert, R.string.video_incoming, R.string.call_connecting, R.string.call_ending,
             R.string.busy, R.string.loading, R.string.password_rules, R.string.alert_hint,
             R.string.empty_calls, R.string.empty_devices, R.string.empty_chats -> INFO

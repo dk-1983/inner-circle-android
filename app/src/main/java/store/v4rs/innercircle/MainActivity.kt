@@ -285,6 +285,9 @@ class MainActivity : Activity() {
         if (!allowed) feedback(R.string.notifications_denied, panel)
         else if (running) feedback(R.string.alerts_on, panel)
         if (running) {
+            feedback(NotificationService.transport, panel)
+            if (SessionStore(applicationContext).load()?.token != current.token)
+                feedback(R.string.wake_remember, panel)
             feedback(if (WakeBinding.binding(this,current) != null) R.string.wake_bound else R.string.wake_direct, panel)
             val manager = getSystemService(android.app.NotificationManager::class.java)
             val channel = manager.getNotificationChannel("calls")

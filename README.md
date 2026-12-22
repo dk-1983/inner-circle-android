@@ -2,6 +2,8 @@
 
 # Background delivery (2026.12.15)
 
+Inner Push first reads current events over HTTPS, then upgrades to a WebSocket. A missing heartbeat or unavailable upgrade falls back to HTTPS long polling. The notification settings show the current transport and missing session recovery. A per-session acknowledgement suppresses a queued Firebase fallback. Message delivery is confirmed separately after ciphertext fetch.
+
 Enable notifications and Remember me for process recovery. Allow the Calls channel, full-screen alerts and background autostart where required by the device. Force stop requires reopening the app. A cold start needs an unlocked user profile after reboot. Test locked, foreground, Wi-Fi to cellular, remote decline and sign-out. Verify delivered without viewed in a closed chat.
 
 Optional Firebase wake-up requires the matching server and app/src/release/google-services.json for store.v4rs.innercircle before assembling release. Keep it outside Git. Never put a service account in the app. Debug and builds without configuration use the direct service. Firebase receives an opaque binding, kind and expiry. The device fetches current state from Inner before showing anything.

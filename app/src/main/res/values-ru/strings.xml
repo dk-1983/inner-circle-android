@@ -106,4 +106,7 @@
     <string name="call_channel_hint">Звонки могут быть без звука или без всплывающего окна. Проверьте канал «Звонки».</string>
     <string name="call_channel">Настройки уведомлений о звонках</string>
     <string name="restricted_hint">Android ограничивает работу в фоне. Проверьте настройки батареи для Inner.</string>
+    <string name="push_socket">Inner Push подключён по WebSocket.</string>
+    <string name="push_poll">Inner Push подключён через длительные HTTPS-запросы.</string>
+    <string name="wake_remember">Для восстановления после выгрузки приложения нужна сохранённая сессия. При входе выберите «Запомнить меня».</string>
 </resources>
