@@ -18,7 +18,7 @@ internal fun eligibleAlertSession(saved: Session?, allowed: Boolean, now: Instan
                                  enabled: (String) -> Boolean): Session? =
     saved?.takeIf { allowed && it.expires.isAfter(now) && enabled(alertPreference(it)) }
 
-private fun rememberedAlerts(context: Context): Session? {
+internal fun rememberedAlerts(context: Context): Session? {
     if (!context.getSystemService(android.os.UserManager::class.java).isUserUnlocked) return null
     val preferences = context.getSharedPreferences(MainActivity::class.java.simpleName, Context.MODE_PRIVATE)
     val allowed = context.getSystemService(NotificationManager::class.java).areNotificationsEnabled()
@@ -50,7 +50,9 @@ class NotificationService : Service() {
         private var connectionState = R.string.connecting
         internal fun badge(context: Context, session: Session): String {
             val manager = context.getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-            val blocked = listOf(CONNECTION, MESSAGES, CALLS).any {
+            val blocked = (manager.getNotificationChannel(CALLS)?.importance ?: NotificationManager.IMPORTANCE_HIGH) < NotificationManager.IMPORTANCE_HIGH ||
+                (android.os.Build.VERSION.SDK_INT >= 34 && !manager.canUseFullScreenIntent()) ||
+                listOf(CONNECTION, MESSAGES).any {
                 manager.getNotificationChannel(it)?.importance == NotificationManager.IMPORTANCE_NONE
             }
             return alertBadge(manager.areNotificationsEnabled(), current === session, blocked, connectionState)
@@ -93,7 +95,14 @@ class NotificationService : Service() {
             }
         }
 
+        private var live: NotificationService? = null
+        internal fun restore(context: Context, session: Session) {
+            if (current === session) live?.refreshConnection()
+            else if (current == null && rememberedAlerts(context)?.token == session.token) start(context, session)
+        }
+
         internal fun stop(context: Context) {
+            current?.let { WakeBinding.remove(context.applicationContext, it) }
             current = null
             invalidateCalls()
             context.stopService(Intent(context, NotificationService::class.java))
@@ -103,6 +112,47 @@ class NotificationService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private val manager by lazy { getSystemService(NOTIFICATION_SERVICE) as NotificationManager }
     private var worker: Thread? = null
+    private var startNumber = 0
+    private val receipts = java.util.concurrent.Executors.newSingleThreadExecutor()
+    private val pending = java.util.concurrent.atomic.AtomicBoolean()
+    private var retry = false
+    private val network by lazy { getSystemService(android.net.ConnectivityManager::class.java) }
+    private val changes = object : android.net.ConnectivityManager.NetworkCallback() {
+        override fun onAvailable(network: android.net.Network) {
+            main.post { if (live === this@NotificationService) refreshConnection() }
+        }
+    }
+    override fun onCreate() {
+        super.onCreate()
+        live = this
+        runCatching { network.registerDefaultNetworkCallback(changes) }
+    }
+
+    private fun refreshConnection() {
+        val session = current ?: return
+        if (startNumber == 0) return
+        val id = startNumber
+        worker?.interrupt()
+        worker = thread(name = "Inner notifications") { listen(session, id) }
+    }
+
+    private fun receive(session: Session) {
+        if (!pending.compareAndSet(false,true)) { retry = true; return }
+        retry = false
+        receipts.execute {
+            try {
+                InnerServer().receivePending(session) { current === session && !Thread.currentThread().isInterrupted }
+            } catch (_: Exception) {
+                // Retry transient failures without blocking the call listener.
+                main.postDelayed({ if (current === session && live === this) receive(session) }, 60000L)
+            } finally {
+                main.post {
+                    pending.set(false)
+                    if (live === this && retry) current?.let { receive(it) }
+                }
+            }
+        }
+    }
     private var displayed = emptySet<Alert>()
     private var status = 0
 
@@ -235,12 +285,16 @@ class NotificationService : Service() {
             stopSelf(startId)
             return START_NOT_STICKY
         }
-        worker = thread(name = "Inner notifications") { listen(session, startId) }
+        startNumber = startId
+        refreshConnection()
+        WakeBinding.register(applicationContext, session)
         return START_STICKY
     }
 
     private fun listen(session: Session, startId: Int) {
+        val listener = Thread.currentThread()
         val api = InnerServer()
+        var nextRegister = android.os.SystemClock.elapsedRealtime() + 60000L
         var admitted = false
         var v2 = true
         var tag: String? = null
@@ -260,9 +314,17 @@ class NotificationService : Service() {
                     api.alerts(session, null)
                 }
                 main.post {
-                    if (current === session && session.expires.isAfter(Instant.now())) {
+                    if (worker === listener && current === session && session.expires.isAfter(Instant.now())) {
+                        if (android.os.SystemClock.elapsedRealtime() >= nextRegister) {
+                            WakeBinding.register(applicationContext, session)
+                            nextRegister = android.os.SystemClock.elapsedRealtime() +
+                                if (WakeBinding.binding(this,session) == null) 300000L else 21600000L
+                        }
                         updateStatus(R.string.listening)
-                        if (snapshot != null) display(snapshot.events, snapshot.answered)
+                        if (snapshot != null) {
+                            display(snapshot.events.filterTo(mutableSetOf()) { it.expires == null || it.remaining(Instant.now()) > 0 }, snapshot.answered)
+                            receive(session)
+                        }
                     }
                 }
                 if (snapshot != null) tag = snapshot.tag
@@ -271,22 +333,25 @@ class NotificationService : Service() {
                 if (failure is HttpFailure && failure.status in listOf(401, 403)) break
                 val unavailable = failure is HttpFailure && failure.status in listOf(403, 404)
                 main.post {
-                    if (current === session) updateStatus(if (unavailable) R.string.unavailable else R.string.reconnecting)
+                    if (worker === listener && current === session) updateStatus(if (unavailable) R.string.unavailable else R.string.reconnecting)
                 }
                 try {
                     Thread.sleep(if (unavailable) 60000L else delay)
                 } catch (_: InterruptedException) {
                     return
                 }
-                delay = minOf(delay * 2, 30000L)
+                delay = minOf(delay * 2, 5000L)
             }
         }
         main.post {
-            if (current === session && stopSelfResult(startId)) current = null
+            if (worker === listener && current === session && stopSelfResult(startId)) current = null
         }
     }
 
     override fun onDestroy() {
+        live = null
+        runCatching { network.unregisterNetworkCallback(changes) }
+        receipts.shutdownNow()
         pendingCards.clear()
         worker?.interrupt()
         main.removeCallbacksAndMessages(null)

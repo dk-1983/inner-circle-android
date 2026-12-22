@@ -154,6 +154,40 @@ internal class InnerServer(
         }
     }
 
+    private fun submit(session: Session, path: String, method: String, body: JSONObject?): String {
+        val http = connection(session.origin, "/api/v1/" + path, method)
+        try {
+            http.setRequestProperty("Authorization", "Bearer " + session.token)
+            if (body != null) {
+                http.setRequestProperty("Content-Type", "application/json")
+                http.doOutput = true
+                http.outputStream.use { it.write(body.toString().toByteArray()) }
+            }
+            if (http.responseCode !in listOf(200, 204)) throw HttpFailure(http.responseCode)
+            return if (http.responseCode == 204) "" else http.inputStream.bufferedReader().use { it.readText() }
+        } finally { http.disconnect() }
+    }
+
+    fun bindWake(session: Session, token: String): String =
+        JSONObject(submit(session, "push/android", "PUT", JSONObject().put("token", token))).getString("binding")
+
+    fun unbindWake(session: Session) { submit(session, "push/subscription", "DELETE", null) }
+
+    // Only acknowledge envelopes actually received. Never advance viewed or openedThrough.
+    fun receivePending(session: Session, active: () -> Boolean) {
+        repeat(4) {
+            if (!active()) return
+            val rows = org.json.JSONArray(read(session, "/api/v1/push/inbox"))
+            if (rows.length() == 0) return
+            val groups = deliveryGroups(rows)
+            for ((chat, ids) in groups) {
+                if (!active()) return
+                submit(session, "chats/$chat/receipts", "POST", JSONObject().put("delivered", org.json.JSONArray(ids)))
+            }
+            if (rows.length() < 16) return
+        }
+    }
+
     fun signOut(session: Session) {
         val http = connection(session.origin, "/api/v1/session", "DELETE")
         try {

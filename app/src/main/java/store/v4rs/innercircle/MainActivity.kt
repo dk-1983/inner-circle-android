@@ -285,6 +285,20 @@ class MainActivity : Activity() {
         if (!allowed) feedback(R.string.notifications_denied, panel)
         else if (running) feedback(R.string.alerts_on, panel)
         if (running) {
+            feedback(if (WakeBinding.binding(this,current) != null) R.string.wake_bound else R.string.wake_direct, panel)
+            val manager = getSystemService(android.app.NotificationManager::class.java)
+            val channel = manager.getNotificationChannel("calls")
+            if (channel != null && (channel.importance < android.app.NotificationManager.IMPORTANCE_HIGH || channel.sound == null)) {
+                feedback(R.string.call_channel_hint, panel)
+                action(R.string.call_channel, panel) {
+                    runCatching { startActivity(Intent(android.provider.Settings.ACTION_CHANNEL_NOTIFICATION_SETTINGS)
+                        .putExtra(android.provider.Settings.EXTRA_APP_PACKAGE, packageName)
+                        .putExtra(android.provider.Settings.EXTRA_CHANNEL_ID, "calls")) }
+                        .onFailure { feedback(R.string.fullscreen_error, panel) }
+                }
+            }
+            if (Build.VERSION.SDK_INT >= 28 && getSystemService(android.app.ActivityManager::class.java).isBackgroundRestricted)
+                feedback(R.string.restricted_hint, panel)
             action(R.string.stop_alerts, panel) {
                 getPreferences(MODE_PRIVATE).edit().remove(preference(current)).apply()
                 NotificationService.stop(this)

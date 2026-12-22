@@ -101,4 +101,9 @@
     <string name="share_restart">Обновите Android System WebView и поделитесь снова.</string>
     <string name="share_rejected">Сервер отклонил сообщение. Проверьте чат в Inner.</string>
     <string name="share_timeout">Нет ответа. Проверьте чат, сеть и версию сервера Inner перед повтором.</string>
+    <string name="wake_bound">В Inner зарегистрировано резервное пробуждение через FCM.</string>
+    <string name="wake_direct">Только прямое соединение. Если пропускаете звонки, проверьте автозапуск и ограничения батареи.</string>
+    <string name="call_channel_hint">Звонки могут быть без звука или без всплывающего окна. Проверьте канал «Звонки».</string>
+    <string name="call_channel">Настройки уведомлений о звонках</string>
+    <string name="restricted_hint">Android ограничивает работу в фоне. Проверьте настройки батареи для Inner.</string>
 </resources>

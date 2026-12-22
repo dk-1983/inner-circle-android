@@ -1,6 +1,13 @@
 plugins {
+    id("com.google.gms.google-services") version "4.4.2" apply false
     id("com.android.application") version "8.7.3"
     id("org.jetbrains.kotlin.android") version "2.0.21"
+}
+
+// Production config stays local. Debug builds have a different application ID.
+if (file("src/release/google-services.json").isFile) {
+    apply(plugin = "com.google.gms.google-services")
+    tasks.matching { it.name == "processDebugGoogleServices" }.configureEach { enabled = false }
 }
 
 android {
@@ -16,8 +23,8 @@ android {
         applicationId = "store.v4rs.innercircle"
         minSdk = 26
         targetSdk = 35
-        versionCode = 14
-        versionName = "2026.12.14"
+        versionCode = 15
+        versionName = "2026.12.15"
     }
     buildTypes.getByName("debug").applicationIdSuffix = ".debug"
     val signingFile = System.getenv("INNER_KEYSTORE")
@@ -35,6 +42,7 @@ android {
 kotlin { jvmToolchain(17) }
 
 dependencies {
+    implementation("com.google.firebase:firebase-messaging:24.1.2")
     implementation("androidx.webkit:webkit:1.12.1")
     implementation("androidx.core:core:1.15.0")
     testImplementation("junit:junit:4.13.2")

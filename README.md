@@ -1,5 +1,11 @@
 <p align="center"><img src="pictures/inner-circle-android.png" alt="Inner Circle for Android by 4vrs — chat and calls on your own server" width="100%"></p>
 
+# Background delivery (2026.12.15)
+
+Enable notifications and Remember me for process recovery. Allow the Calls channel, full-screen alerts and background autostart where required by the device. Force stop requires reopening the app. A cold start needs an unlocked user profile after reboot. Test locked, foreground, Wi-Fi to cellular, remote decline and sign-out. Verify delivered without viewed in a closed chat.
+
+Optional Firebase wake-up requires the matching server and app/src/release/google-services.json for store.v4rs.innercircle before assembling release. Keep it outside Git. Never put a service account in the app. Debug and builds without configuration use the direct service. Firebase receives an opaque binding, kind and expiry. The device fetches current state from Inner before showing anything.
+
 # Inner Circle for Android
 
 With web client 2026.12.9 or newer, Settings shows background notification status on the button. Green requires a live service, allowed notifications, enabled channels and a successful server poll. Check Android notification categories for partial availability. Turning the service off remains a local choice.

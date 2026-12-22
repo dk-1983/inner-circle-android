@@ -102,4 +102,9 @@
     <string name="share_restart">Update Android System WebView and share again.</string>
     <string name="share_rejected">The server rejected the message. Check the chat in Inner.</string>
     <string name="share_timeout">No response. Check the chat, network and Inner server version before trying again.</string>
+    <string name="wake_bound">Backup wake-up registered with Inner (FCM).</string>
+    <string name="wake_direct">Direct connection only. If calls are missed, check background autostart and battery restrictions.</string>
+    <string name="call_channel_hint">Calls may be silent or hidden. Check sound and pop-up permissions for the Calls channel.</string>
+    <string name="call_channel">Call notification settings</string>
+    <string name="restricted_hint">Android restricts background activity. Check battery settings for Inner.</string>
 </resources>

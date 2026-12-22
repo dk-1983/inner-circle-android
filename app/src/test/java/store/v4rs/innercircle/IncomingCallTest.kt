@@ -5,6 +5,21 @@ import org.junit.Test
 import java.time.Instant
 
 class IncomingCallTest {
+    @Test fun wakeIsScopedAndExpires() {
+        val data = mapOf("kind" to "call", "binding" to "abc", "expires" to "30")
+        assertTrue(validWake(data,"abc",29))
+        assertFalse(validWake(data,"abc",30))
+        assertFalse(validWake(data,"def",29))
+        assertFalse(validWake(data,null,29))
+        assertFalse(validWake(data + ("kind" to "answer"),"abc",29))
+    }
+
+    @Test fun onlyReceivedEnvelopesAreAcknowledged() {
+        val row = """{"chat":"$chat","sequence":"51","envelope":{"ciphertext":"YQ=="}}"""
+        assertEquals(mapOf(chat to listOf("51")), deliveryGroups(org.json.JSONArray("[$row]")))
+        assertTrue(runCatching { deliveryGroups(org.json.JSONArray("[" + row.replace("YQ==","") + "]")) }.isFailure)
+    }
+
     private val now = Instant.parse("2026-12-19T15:00:00Z")
     private val tag = "\"" + "a".repeat(64) + "\""
     private val id = "00000000-0000-4000-8000-000000000022"
