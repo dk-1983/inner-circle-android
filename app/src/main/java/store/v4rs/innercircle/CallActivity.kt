@@ -250,6 +250,16 @@ class CallActivity : Activity() {
         else if (command == "answer") begin("hangup") else finish()
     }
 
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        screen?.leaveForPip()
+    }
+
+    override fun onPictureInPictureModeChanged(inPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(inPictureInPictureMode, newConfig)
+        if (!inPictureInPictureMode) screen?.pip?.exit()
+    }
+
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         if (ownsCall && service.activeCall == call.id && instance == service.instance) service.activeCall = null

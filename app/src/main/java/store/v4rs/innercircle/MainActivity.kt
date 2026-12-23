@@ -424,6 +424,16 @@ class MainActivity : Activity() {
         return state
     }
 
+    override fun onUserLeaveHint() {
+        super.onUserLeaveHint()
+        conversation?.leaveForPip()
+    }
+
+    override fun onPictureInPictureModeChanged(inPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {
+        super.onPictureInPictureModeChanged(inPictureInPictureMode, newConfig)
+        if (!inPictureInPictureMode) conversation?.pip?.exit()
+    }
+
     override fun onDestroy() {
         closeConversation()
         state.changed = null

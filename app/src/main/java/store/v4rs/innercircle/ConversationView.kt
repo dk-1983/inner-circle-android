@@ -169,9 +169,12 @@ internal class ConversationView(
             evaluateJavascript("window.innerAndroidCall?.('${call.chat}','${call.id}','dismiss',false)", null)
     }
 
+    val pip = CallPip(activity, this)
+    fun leaveForPip() { if (fileChoice == null) pip.leave() }
     private val callAudio = CallAudio(activity)
 
     fun closeMedia() {
+        pip.reset()
         callAudio.release()
         while (mediaQueue.isNotEmpty()) mediaQueue.removeFirst().deny()
         finishMediaRequest(false)
@@ -206,6 +209,9 @@ internal class ConversationView(
         settings.javaScriptEnabled = true
         if (onRecovery == null) MobileProof.attach(this, origin)
         if (onRecovery == null && shareSetup == null) callAudio.attach(this, origin) {
+            PermissionRequest.RESOURCE_AUDIO_CAPTURE in approvedMedia
+        }
+        if (onRecovery == null && shareSetup == null) pip.attach(origin) {
             PermissionRequest.RESOURCE_AUDIO_CAPTURE in approvedMedia
         }
         shareSetup?.invoke(this)
@@ -284,9 +290,11 @@ internal class ConversationView(
         var opened = false
         webViewClient = object : WebViewClient() {
             override fun onPageStarted(view: WebView, url: String, favicon: android.graphics.Bitmap?) {
+                pip.reset()
                 callAudio.release()
             }
             override fun onRenderProcessGone(view: WebView, detail: android.webkit.RenderProcessGoneDetail): Boolean {
+                pip.reset()
                 callAudio.release()
                 return false
             }
