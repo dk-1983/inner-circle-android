@@ -82,6 +82,11 @@ internal class CallPanel(context: Context, answer: () -> Unit, end: () -> Unit) 
             addView(caption, -1, -2)
         }
 
+    val chats = Button(context).apply {
+        setText(R.string.chats)
+        isAllCaps = false
+        visibility = GONE
+    }
     private val mic = Button(context)
     private val output = Button(context)
     private val media = LinearLayout(context).apply {
@@ -147,6 +152,7 @@ internal class CallPanel(context: Context, answer: () -> Unit, end: () -> Unit) 
         body.addView(progress, dp(30), dp(30))
         body.addView(timer)
         space()
+        body.addView(chats)
         body.addView(media, -1, -2)
         for (button in listOf(decline, accept))
             actions.addView(button, LinearLayout.LayoutParams(dp(148),-2,1f))
@@ -156,6 +162,7 @@ internal class CallPanel(context: Context, answer: () -> Unit, end: () -> Unit) 
 
     fun stopRinging() {
         menu?.dismiss()
+        chats.visibility = GONE
         media.visibility = GONE
         pulse.cancel()
         accept.visibility = GONE

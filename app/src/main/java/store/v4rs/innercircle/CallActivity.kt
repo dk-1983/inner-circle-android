@@ -27,6 +27,7 @@ class CallActivity : Activity() {
     private var command = "show"
     private var ownsCall = false
     private var joined = false
+    private var webVisible = false
     private var seen = false
     private var stopping = false
     private var since = 0L
@@ -84,6 +85,7 @@ class CallActivity : Activity() {
         panel = CallPanel(this, ::answer) {
             if (command == "answer") begin("hangup") else begin("decline")
         }
+        panel.chats.setOnClickListener { openChats() }
         root.addView(panel)
         setContentView(root)
         notice(if (call.video) R.string.video_incoming else R.string.call_alert)
@@ -148,8 +150,10 @@ class CallActivity : Activity() {
         if (screen != null) return
         val view = ConversationView(this, owner.origin, owner.token, null, false,
             getSharedPreferences("interface", MODE_PRIVATE).getString("language", "") ?: "",
-            callTarget = call, allowCallMedia = {
-                command == "answer" && valid() && !stopping && (!call.video || !lock.isKeyguardLocked)
+            callTarget = call,
+            allowCallFiles = { webVisible && !lock.isKeyguardLocked && valid() && !stopping },
+            allowCallMedia = {
+                command == "answer" && !webVisible && valid() && !stopping && (!call.video || !lock.isKeyguardLocked)
             })
         screen = view
         view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
@@ -157,8 +161,44 @@ class CallActivity : Activity() {
         root.addView(view, 0, FrameLayout.LayoutParams(1,1))
     }
 
+    private fun revealWeb() {
+        if (lock.isKeyguardLocked || !valid() || stopping || command != "answer") return
+        lockSurface(false)
+        webVisible = true
+        panel.visibility = View.GONE
+        screen?.apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
+            isFocusable = true
+            isFocusableInTouchMode = true
+            layoutParams = FrameLayout.LayoutParams(-1,-1)
+            bringToFront()
+            requestFocus()
+        }
+    }
+
+    private fun openChats() {
+        if (!joined || !valid() || stopping || command != "answer") return
+        if (lock.isKeyguardLocked) {
+            lock.requestDismissKeyguard(this, object : KeyguardManager.KeyguardDismissCallback() {
+                override fun onDismissSucceeded() { if (!lock.isKeyguardLocked) openChats() }
+            })
+            return
+        }
+        screen?.evaluateJavascript("window.innerAndroidCall?.('${call.chat}','${call.id}','minimize',false)") {
+            if (it == "true") revealWeb()
+        }
+    }
+
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode == ConversationView.PICK_FILE) {
+            val allowed = webVisible && valid() && !stopping && !lock.isKeyguardLocked
+            screen?.finishSelection(if (allowed && resultCode == RESULT_OK) data?.data else null)
+        }
+    }
+
     private fun media(action: String) {
-        if (command != "answer" || stopping || !valid() || call.video) return
+        if (webVisible || command != "answer" || stopping || !valid() || call.video) return
         val script = "window.innerAndroidCall?.('${call.chat}','${call.id}','$action',false)"
         screen?.evaluateJavascript(script) { raw ->
             if (command != "answer" || stopping || !valid()) return@evaluateJavascript
@@ -167,6 +207,7 @@ class CallActivity : Activity() {
             val devices = state.optJSONArray("available")
             val routes = if (devices == null) emptySet() else
                 (0 until devices.length()).map { devices.optString(it) }.toSet()
+            if (joined) panel.chats.visibility = View.VISIBLE
             panel.showMedia(state.getBoolean("enabled"), routes, state.optString("current"), ::media)
             if (joined) notice(if (state.optBoolean("error")) R.string.call_route_error else R.string.call_connected)
         }
@@ -174,6 +215,7 @@ class CallActivity : Activity() {
 
     private fun handle(result: String?) {
         when (result) {
+            "transferring" -> return // Keep the WebView until the file operation settles.
             "waiting" -> if (seen) finish()
             "closed", "inactive" -> finish()
             "failed" -> failed(R.string.call_unavailable)
@@ -185,15 +227,7 @@ class CallActivity : Activity() {
                 seen = true
                 panel.connected()
                 notice(R.string.call_connected)
-                if (call.video && !lock.isKeyguardLocked) {
-                    lockSurface(false)
-                    screen?.apply {
-                        importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
-                        isFocusable = true
-                        layoutParams = FrameLayout.LayoutParams(-1,-1)
-                        bringToFront()
-                    }
-                }
+                if (call.video) revealWeb()
             }
         }
     }
@@ -208,13 +242,19 @@ class CallActivity : Activity() {
 
     @Deprecated("Android back")
     override fun onBackPressed() {
-        if (command == "answer") begin("hangup") else finish()
+        if (webVisible && command == "answer") {
+            screen?.evaluateJavascript("window.innerAndroidCall?.('${call.chat}','${call.id}','switchScreen',${call.video})") {
+                if (it != "true" && !isFinishing) finish()
+            }
+        } else if (joined && panel.chats.visibility == View.VISIBLE) openChats()
+        else if (command == "answer") begin("hangup") else finish()
     }
 
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         if (ownsCall && service.activeCall == call.id && instance == service.instance) service.activeCall = null
         screen?.apply {
+            finishSelection(null)
             closeMedia()
             root.removeView(this)
             stopLoading()

@@ -39,6 +39,7 @@ internal class ConversationView(
     language: String,
     private val onAlerts: (() -> Unit)? = null,
     private val callTarget: Alert? = null,
+    private val allowCallFiles: () -> Boolean = { false },
     private val allowCallMedia: () -> Boolean = { false },
     private val shareSetup: ((ConversationView) -> Unit)? = null,
     private val onRecovery: ((String?) -> Unit)? = null
@@ -221,7 +222,7 @@ internal class ConversationView(
                 callback: android.webkit.ValueCallback<Array<android.net.Uri>>,
                 params: FileChooserParams
             ): Boolean {
-                if (shareSetup != null || callTarget != null || fileChoice != null) {
+                if (shareSetup != null || (callTarget != null && !allowCallFiles()) || fileChoice != null) {
                     callback.onReceiveValue(null)
                     return true
                 }
@@ -229,6 +230,15 @@ internal class ConversationView(
                 val picker = android.content.Intent(android.content.Intent.ACTION_OPEN_DOCUMENT).apply {
                     addCategory(android.content.Intent.CATEGORY_OPENABLE)
                     type = params.acceptTypes.singleOrNull()?.takeIf { it.contains('/') } ?: "*/*"
+                }
+                if (callTarget != null) {
+                    // Keep the call camera and microphone in this activity.
+                    try {
+                        activity.startActivityForResult(picker, PICK_FILE)
+                    } catch (_: android.content.ActivityNotFoundException) {
+                        finishSelection(null)
+                    }
+                    return true
                 }
                 AlertDialog.Builder(activity)
                     .setItems(arrayOf(activity.getString(R.string.take_photo), activity.getString(R.string.choose_file))) { _, index ->
