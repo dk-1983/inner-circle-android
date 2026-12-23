@@ -82,6 +82,47 @@ internal class CallPanel(context: Context, answer: () -> Unit, end: () -> Unit) 
             addView(caption, -1, -2)
         }
 
+    private val mic = Button(context)
+    private val output = Button(context)
+    private val media = LinearLayout(context).apply {
+        gravity = Gravity.CENTER
+        visibility = GONE
+        for (button in listOf(mic, output)) {
+            button.isAllCaps = false
+            addView(button, LinearLayout.LayoutParams(0, -2, 1f))
+        }
+    }
+    private val routes = linkedMapOf("phone" to R.string.call_phone,
+        "speaker" to R.string.call_speaker, "bluetooth" to R.string.call_bluetooth)
+    private var menu: PopupMenu? = null
+    private var available = emptySet<String>()
+    private var current = ""
+
+    fun showMedia(enabled: Boolean, devices: Set<String>, route: String, send: (String) -> Unit) {
+        media.visibility = VISIBLE
+        mic.setText(if (enabled) R.string.call_mic_on else R.string.call_mic_off)
+        mic.setOnClickListener { send(if (enabled) "mute" else "unmute") }
+        if (devices != available || route != current) menu?.dismiss()
+        available = devices
+        current = route
+        output.setText(routes[route] ?: R.string.call_system)
+        output.isEnabled = devices.any { it in routes }
+        output.setOnClickListener {
+            val popup = PopupMenu(context, output)
+            menu = popup
+            for ((key, title) in routes) {
+                popup.menu.add(title).apply {
+                    isEnabled = key in available
+                    isCheckable = true
+                    isChecked = key == current
+                    setOnMenuItemClickListener { send(key); true }
+                }
+            }
+            popup.setOnDismissListener { menu = null }
+            popup.show()
+        }
+    }
+
     private fun space() = body.addView(Space(context), LinearLayout.LayoutParams(1, dp(24), 1f))
     private fun backdrop(top: Int) {
         background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
@@ -106,6 +147,7 @@ internal class CallPanel(context: Context, answer: () -> Unit, end: () -> Unit) 
         body.addView(progress, dp(30), dp(30))
         body.addView(timer)
         space()
+        body.addView(media, -1, -2)
         for (button in listOf(decline, accept))
             actions.addView(button, LinearLayout.LayoutParams(dp(148),-2,1f))
         body.addView(actions, minOf(dp(332), resources.displayMetrics.widthPixels - dp(36)), -2)
@@ -113,6 +155,8 @@ internal class CallPanel(context: Context, answer: () -> Unit, end: () -> Unit) 
     }
 
     fun stopRinging() {
+        menu?.dismiss()
+        media.visibility = GONE
         pulse.cancel()
         accept.visibility = GONE
         rejectTitle.setText(R.string.call_end)
@@ -133,6 +177,7 @@ internal class CallPanel(context: Context, answer: () -> Unit, end: () -> Unit) 
 
     override fun onDetachedFromWindow() {
         pulse.cancel()
+        menu?.dismiss()
         timer.stop()
         super.onDetachedFromWindow()
     }

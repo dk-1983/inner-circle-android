@@ -157,13 +157,29 @@ class CallActivity : Activity() {
         root.addView(view, 0, FrameLayout.LayoutParams(1,1))
     }
 
+    private fun media(action: String) {
+        if (command != "answer" || stopping || !valid() || call.video) return
+        val script = "window.innerAndroidCall?.('${call.chat}','${call.id}','$action',false)"
+        screen?.evaluateJavascript(script) { raw ->
+            if (command != "answer" || stopping || !valid()) return@evaluateJavascript
+            val state = runCatching { org.json.JSONObject(raw) }.getOrNull() ?: return@evaluateJavascript
+            if (!state.has("enabled")) return@evaluateJavascript
+            val devices = state.optJSONArray("available")
+            val routes = if (devices == null) emptySet() else
+                (0 until devices.length()).map { devices.optString(it) }.toSet()
+            panel.showMedia(state.getBoolean("enabled"), routes, state.optString("current"), ::media)
+            if (joined) notice(if (state.optBoolean("error")) R.string.call_route_error else R.string.call_connected)
+        }
+    }
+
     private fun handle(result: String?) {
         when (result) {
             "waiting" -> if (seen) finish()
             "closed", "inactive" -> finish()
             "failed" -> failed(R.string.call_unavailable)
-            "connecting" -> seen = true
+            "connecting" -> { seen = true; media("media") }
             "connected" -> {
+                media("media")
                 if (joined) return
                 joined = true
                 seen = true
@@ -184,6 +200,7 @@ class CallActivity : Activity() {
 
     private fun failed(code: Int) {
         stopping = true
+        panel.stopRinging()
         notice(code)
         decline.visibility = View.GONE
         handler.postDelayed({ finish() }, 3000)

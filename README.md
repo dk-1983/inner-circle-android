@@ -91,3 +91,7 @@ Pinned SHA-256 certificate fingerprint: `4d292423c1849fc40ce73fa02b1dab5922d5f57
 ### Local signing of the Firebase build
 
 On trusted pushes to codex/incoming-calls, set the Actions variable ANDROID_TRANSFER_CERT to the public PEM certificate of the signing workstation (a separate transfer key). The configured unsigned APK is exported for one day as inner-circle-android-configured. Decrypt inner-release.cms locally with openssl cms -decrypt -binary -inform DER -in inner-release.cms -recip transfer.crt -inkey transfer.key -out unsigned.apk. Compare SHA-256 with the encryption step before running tools/Sign-Apk.ps1. Keep both private keys outside Git and Actions. The ordinary unsigned artifact excludes Firebase configuration.
+
+## Входящий голосовой звонок
+
+После ответа проверьте на заблокированном телефоне выключение и включение микрофона у собеседника, выбор телефона, громкой связи и Bluetooth, отключение гарнитуры и завершение. Переписка остаётся скрытой. Для управления нужен веб-клиент с командой media. На старом сервере остаётся завершение вызова.

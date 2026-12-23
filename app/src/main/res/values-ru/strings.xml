@@ -109,4 +109,11 @@
     <string name="push_socket">Inner Push подключён по WebSocket.</string>
     <string name="push_poll">Inner Push подключён через длительные HTTPS-запросы.</string>
     <string name="wake_remember">Для восстановления после выгрузки приложения нужна сохранённая сессия. При входе выберите «Запомнить меня».</string>
+    <string name="call_mic_on">Микрофон вкл.</string>
+    <string name="call_mic_off">Микрофон выкл.</string>
+    <string name="call_phone">Телефон</string>
+    <string name="call_speaker">Громкая связь</string>
+    <string name="call_bluetooth">Bluetooth</string>
+    <string name="call_system">Системный звук</string>
+    <string name="call_route_error">Не удалось переключить звук. Проверьте устройство и повторите выбор.</string>
 </resources>

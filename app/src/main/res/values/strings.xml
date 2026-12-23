@@ -110,4 +110,11 @@
     <string name="push_socket">Inner Push connected via WebSocket.</string>
     <string name="push_poll">Inner Push connected via HTTPS long polling.</string>
     <string name="wake_remember">Automatic recovery after process loss needs a saved session. Select Remember me at sign-in.</string>
+    <string name="call_mic_on">Mic on</string>
+    <string name="call_mic_off">Mic off</string>
+    <string name="call_phone">Earpiece</string>
+    <string name="call_speaker">Speaker</string>
+    <string name="call_bluetooth">Bluetooth</string>
+    <string name="call_system">System audio</string>
+    <string name="call_route_error">Cannot switch audio. Check the device and try again.</string>
 </resources>
