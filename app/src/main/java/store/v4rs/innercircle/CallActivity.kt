@@ -162,10 +162,11 @@ class CallActivity : Activity() {
     }
 
     private fun revealWeb() {
-        if (lock.isKeyguardLocked || !valid() || stopping || command != "answer") return
+        if (webVisible || !joined || lock.isKeyguardLocked || lock.isDeviceLocked ||
+            !valid() || stopping || command != "answer") return
         lockSurface(false)
         webVisible = true
-        panel.visibility = View.GONE
+        panel.hideAfterUnlock()
         screen?.apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
             isFocusable = true
@@ -207,7 +208,7 @@ class CallActivity : Activity() {
             val devices = state.optJSONArray("available")
             val routes = if (devices == null) emptySet() else
                 (0 until devices.length()).map { devices.optString(it) }.toSet()
-            if (joined) panel.chats.visibility = View.VISIBLE
+            if (webVisible) return@evaluateJavascript
             panel.showMedia(state.getBoolean("enabled"), routes, state.optString("current"), ::media)
             if (joined) notice(if (state.optBoolean("error")) R.string.call_route_error else R.string.call_connected)
         }
@@ -221,13 +222,18 @@ class CallActivity : Activity() {
             "failed" -> failed(R.string.call_unavailable)
             "connecting" -> { seen = true; media("media") }
             "connected" -> {
-                media("media")
-                if (joined) return
-                joined = true
-                seen = true
-                panel.connected()
-                notice(R.string.call_connected)
-                if (call.video) revealWeb()
+                if (!joined) {
+                    joined = true
+                    seen = true
+                    panel.connected()
+                    notice(R.string.call_connected)
+                }
+                // The same WebView already owns the call dialog and its WebRTC tracks.
+                // Recheck on later polls for voice calls answered on the lock screen.
+                if (!webVisible) {
+                    revealWeb()
+                    if (!webVisible) media("media")
+                }
             }
         }
     }

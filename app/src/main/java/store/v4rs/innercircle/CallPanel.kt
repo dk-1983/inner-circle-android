@@ -170,7 +170,14 @@ internal class CallPanel(context: Context, answer: () -> Unit, end: () -> Unit) 
         decline.contentDescription = rejectTitle.text
     }
 
+    fun hideAfterUnlock() {
+        menu?.dismiss()
+        timer.stop()
+        visibility = GONE
+    }
+
     fun connected() {
+        chats.visibility = VISIBLE
         backdrop(0xff254753.toInt())
         timer.visibility = VISIBLE
         timer.base = SystemClock.elapsedRealtime()

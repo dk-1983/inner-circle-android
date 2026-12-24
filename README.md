@@ -10,6 +10,12 @@ Optional Firebase wake-up requires the matching server and app/src/release/googl
 
 # Inner Circle for Android
 
+## Incoming call controls
+
+After answering an incoming voice or video call on an unlocked phone, use the same call dialog as for outgoing calls. Tap Chats, attach a document, send it and tap the call bar to return. The call stays in its original WebView. A locked voice call keeps native controls until unlocking. Chats requests unlock even if audio device discovery is still pending.
+
+Device check: accept from a notification both unlocked and locked. Cancel unlock once and verify that chat content remains hidden. Unlock, switch audio output, mute and unmute, cancel the document picker, then send a file and return. Verify two-way audio, the selected output and video where applicable. Repeat the round trip, then hang up from the other phone.
+
 With web client 2026.12.9 or newer, Settings shows background notification status on the button. Green requires a live service, allowed notifications, enabled channels and a successful server poll. Check Android notification categories for partial availability. Turning the service off remains a local choice.
 
 ### Message previews
