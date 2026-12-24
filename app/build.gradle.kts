@@ -23,8 +23,8 @@ android {
         applicationId = "store.v4rs.innercircle"
         minSdk = 26
         targetSdk = 35
-        versionCode = 16
-        versionName = "2026.12.16"
+        versionCode = 17
+        versionName = "2026.12.17"
     }
     buildTypes.getByName("debug").applicationIdSuffix = ".debug"
     val signingFile = System.getenv("INNER_KEYSTORE")
