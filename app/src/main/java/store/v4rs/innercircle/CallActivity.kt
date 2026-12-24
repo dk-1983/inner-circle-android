@@ -81,6 +81,7 @@ class CallActivity : Activity() {
         service.activeCall = call.id
         lockSurface(true)
         window.addFlags(WindowManager.LayoutParams.FLAG_SECURE or WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        applyInnerWindowInsets()
         root = FrameLayout(this)
         panel = CallPanel(this, ::answer) {
             if (command == "answer") begin("hangup") else begin("decline")
@@ -170,6 +171,7 @@ class CallActivity : Activity() {
             !valid() || stopping || command != "answer") return
         lockSurface(false)
         webVisible = true
+        updateCapturePolicy()
         panel.hideAfterUnlock()
         screen?.apply {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
@@ -179,6 +181,29 @@ class CallActivity : Activity() {
             alpha = 1f
             requestFocus()
         }
+    }
+
+    // Only the unlocked, foreground conversation follows MainActivity's screenshot policy.
+    private var resumed = false
+
+    private fun updateCapturePolicy() {
+        if (webVisible && resumed && !lock.isKeyguardLocked && !lock.isDeviceLocked) {
+            window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        } else {
+            window.addFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        resumed = true
+        updateCapturePolicy()
+    }
+
+    override fun onPause() {
+        resumed = false
+        updateCapturePolicy()
+        super.onPause()
     }
 
     private fun openChats() {

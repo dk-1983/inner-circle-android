@@ -16,6 +16,15 @@ import java.time.Duration
 import java.time.Instant
 import kotlin.concurrent.thread
 
+internal fun Activity.applyInnerWindowInsets() {
+    findViewById<View>(android.R.id.content).setOnApplyWindowInsetsListener { view, insets ->
+        @Suppress("DEPRECATION")
+        view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
+            insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
+        insets
+    }
+}
+
 // Keep an in-flight request and its result across configuration changes.
 private class LoginState(private val store: SessionStore) {
     var setup = false
@@ -390,12 +399,7 @@ class MainActivity : Activity() {
             address = getPreferences(MODE_PRIVATE).getString("server", "") ?: ""
             session = NotificationService.current ?: store.load()
         }
-        findViewById<View>(android.R.id.content).setOnApplyWindowInsetsListener { view, insets ->
-            @Suppress("DEPRECATION")
-            view.setPadding(insets.systemWindowInsetLeft, insets.systemWindowInsetTop,
-                insets.systemWindowInsetRight, insets.systemWindowInsetBottom)
-            insets
-        }
+        applyInnerWindowInsets()
         state.changed = ::render
         render()
         openAlert(intent)

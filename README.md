@@ -12,6 +12,8 @@ Optional Firebase wake-up requires the matching server and app/src/release/googl
 
 ## Incoming call controls
 
+Incoming calls use the same system bar and keyboard insets as the main window. The lock-screen panel stays protected from screenshots. After unlocking and entering the active call, check that a screenshot works as in an outgoing call. Return from the file picker and verify that the controls remain above the navigation bar.
+
 Android 2026.12.18 loads the incoming call at the final window size behind the opaque native controls. Check that the call and chat fit the screen before and after unlocking, with round microphone, output and chat controls.
 
 After answering an incoming voice or video call on an unlocked phone, use the same call dialog as for outgoing calls. Tap Chats, attach a document, send it and tap the call bar to return. The call stays in its original WebView. A locked voice call keeps native controls until unlocking. Chats requests unlock even if audio device discovery is still pending.

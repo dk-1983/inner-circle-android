@@ -16,7 +16,7 @@ class Server(http.server.BaseHTTPRequestHandler):
         if self.path == "/":
             # Simulate the decrypted offer, retaining the actual Activity and WebView.
             body = b"""<!doctype html><meta name="viewport" content="width=device-width, initial-scale=1">
-              <body><button>Call</button><script>
+              <body style="background:#cc33cc"><button>Call</button><script>
               let panel = 'call';
               window.innerAndroidCall = (chat,id,action) => {
                 if (action === 'switchScreen') panel = panel === 'call' ? 'chat' : 'call';
@@ -106,6 +106,11 @@ adb("input","keyevent","224")
 adb("wm","dismiss-keyguard")
 adb("am","start","-W","-n",pkg+"/store.v4rs.innercircle.Fixture","-a","fixture.ANSWER")
 wait(lambda:len(viewports)>=3,"answered incoming WebView")
+# Only the unlocked mock page uses this color. Inspect raw pixels in memory.
+def capture_visible():
+    frame = subprocess.check_output(["adb","exec-out","screencap"],timeout=12)
+    return frame.count(bytes.fromhex("cc33cc")) > 10000
+wait(capture_visible,"unlocked incoming call can be captured")
 for panel in ("chat","call"):
     adb("input","keyevent","4")
     wait(lambda:viewports[-1]["panel"]==panel,"switch to "+panel)
