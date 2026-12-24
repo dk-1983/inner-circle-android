@@ -82,13 +82,32 @@ internal class CallPanel(context: Context, answer: () -> Unit, end: () -> Unit) 
             addView(caption, -1, -2)
         }
 
-    val chats = Button(context).apply {
+    private fun roundControl(icon: Int) = Button(context).apply {
+        background = null
+        isAllCaps = false
+        gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+        setTextColor(Color.WHITE)
+        textSize = 14f
+        setPadding(dp(3), dp(6), dp(3), dp(6))
+        compoundDrawablePadding = dp(6)
+        setIcon(icon)
+    }
+
+    private fun Button.setIcon(icon: Int) {
+        val glyph = android.graphics.drawable.InsetDrawable(context.getDrawable(icon), dp(14))
+        val face = android.graphics.drawable.LayerDrawable(arrayOf(circle(0xff424966.toInt()), glyph))
+        val ripple = RippleDrawable(ColorStateList.valueOf(0x55ffffff), face, circle(Color.WHITE))
+        ripple.setBounds(0, 0, dp(54), dp(54))
+        setCompoundDrawables(null, ripple, null, null)
+    }
+
+    val chats = roundControl(R.drawable.ic_call_chats).apply {
         setText(R.string.chats)
         isAllCaps = false
         visibility = GONE
     }
-    private val mic = Button(context)
-    private val output = Button(context)
+    private val mic = roundControl(R.drawable.ic_call_mic)
+    private val output = roundControl(R.drawable.ic_call_output)
     private val media = LinearLayout(context).apply {
         gravity = Gravity.CENTER
         visibility = GONE
@@ -105,6 +124,10 @@ internal class CallPanel(context: Context, answer: () -> Unit, end: () -> Unit) 
 
     fun showMedia(enabled: Boolean, devices: Set<String>, route: String, send: (String) -> Unit) {
         media.visibility = VISIBLE
+        if (mic.tag != enabled) {
+            mic.setIcon(if (enabled) R.drawable.ic_call_mic else R.drawable.ic_call_muted)
+            mic.tag = enabled
+        }
         mic.setText(if (enabled) R.string.call_mic_on else R.string.call_mic_off)
         mic.setOnClickListener { send(if (enabled) "mute" else "unmute") }
         if (devices != available || route != current) menu?.dismiss()
@@ -136,6 +159,7 @@ internal class CallPanel(context: Context, answer: () -> Unit, end: () -> Unit) 
 
     init {
         isFillViewport = true
+        isClickable = true
         backdrop(0xff414874.toInt())
         body.addView(label(24f).apply { text = context.getString(R.string.app_name) })
         space()

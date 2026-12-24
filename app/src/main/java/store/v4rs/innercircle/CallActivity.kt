@@ -86,7 +86,7 @@ class CallActivity : Activity() {
             if (command == "answer") begin("hangup") else begin("decline")
         }
         panel.chats.setOnClickListener { openChats() }
-        root.addView(panel)
+        root.addView(panel, FrameLayout.LayoutParams(-1, -1))
         setContentView(root)
         notice(if (call.video) R.string.video_incoming else R.string.call_alert)
         dispatch(intent)
@@ -158,7 +158,11 @@ class CallActivity : Activity() {
         screen = view
         view.importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
         view.isFocusable = false
-        root.addView(view, 0, FrameLayout.LayoutParams(1,1))
+        // Chromium chooses its viewport during navigation. Keep the final size even
+        // while the opaque native panel is the only visible/interactive surface.
+        view.alpha = 0f
+        view.isEnabled = false
+        root.addView(view, 0, FrameLayout.LayoutParams(-1, -1))
     }
 
     private fun revealWeb() {
@@ -171,8 +175,8 @@ class CallActivity : Activity() {
             importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_AUTO
             isFocusable = true
             isFocusableInTouchMode = true
-            layoutParams = FrameLayout.LayoutParams(-1,-1)
-            bringToFront()
+            isEnabled = true
+            alpha = 1f
             requestFocus()
         }
     }
@@ -258,7 +262,7 @@ class CallActivity : Activity() {
 
     override fun onUserLeaveHint() {
         super.onUserLeaveHint()
-        screen?.leaveForPip()
+        if (webVisible) screen?.leaveForPip()
     }
 
     override fun onPictureInPictureModeChanged(inPictureInPictureMode: Boolean, newConfig: android.content.res.Configuration) {

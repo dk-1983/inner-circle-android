@@ -39,6 +39,16 @@ class ProcessLoss : android.content.BroadcastReceiver() {
 class Fixture : android.app.Activity() {
     override fun onResume() {
         super.onResume()
+        if (intent.action == "fixture.ANSWER") {
+            val call = NotificationService.ringing.values.single()
+            startActivity(android.content.Intent(this, CallActivity::class.java).apply {
+                action = "answer"
+                data = android.net.Uri.fromParts("inner-call", call.id, null)
+                putExtra("instance", NotificationService.instance)
+            })
+            finish()
+            return
+        }
         val s = Session("https://localhost:18443","test","dummy",java.time.Instant.now().plusSeconds(600))
         SessionStore(this).save(s)
         getSharedPreferences("MainActivity",MODE_PRIVATE).edit().putBoolean(alertPreference(s),true).commit()

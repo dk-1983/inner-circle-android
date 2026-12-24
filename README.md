@@ -12,6 +12,8 @@ Optional Firebase wake-up requires the matching server and app/src/release/googl
 
 ## Incoming call controls
 
+Android 2026.12.18 loads the incoming call at the final window size behind the opaque native controls. Check that the call and chat fit the screen before and after unlocking, with round microphone, output and chat controls.
+
 After answering an incoming voice or video call on an unlocked phone, use the same call dialog as for outgoing calls. Tap Chats, attach a document, send it and tap the call bar to return. The call stays in its original WebView. A locked voice call keeps native controls until unlocking. Chats requests unlock even if audio device discovery is still pending.
 
 Device check: accept from a notification both unlocked and locked. Cancel unlock once and verify that chat content remains hidden. Unlock, switch audio output, mute and unmute, cancel the document picker, then send a file and return. Verify two-way audio, the selected output and video where applicable. Repeat the round trip, then hang up from the other phone.
