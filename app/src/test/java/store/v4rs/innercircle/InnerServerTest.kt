@@ -8,6 +8,12 @@ import java.net.HttpURLConnection
 import java.net.URL
 
 class InnerServerTest {
+    @Test fun onlyPublicContactLinks() {
+        val link = "innercircle://chat.example:8443/contact/anna"
+        assertTrue(isContactLink(link))
+        for (bad in listOf("$link?contact=bob", "$link#key=x", "$link/extra", "innercircle://user@chat.example/contact/anna"))
+            assertFalse(isContactLink(bad))
+    }
     private class Response(url: URL, val status: Int, val json: String) : HttpURLConnection(url) {
         val sent = ByteArrayOutputStream()
         override fun getOutputStream() = sent

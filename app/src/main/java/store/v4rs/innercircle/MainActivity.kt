@@ -351,6 +351,24 @@ class MainActivity : Activity() {
         refreshAlerts()
     }
 
+    private var contactLink: String? = null
+
+    private fun receiveContact(intent: Intent) {
+        if (intent.action != Intent.ACTION_VIEW) return
+        contactLink = intent.dataString?.takeIf(::isContactLink)
+        intent.data = null
+        state.session?.let { deliverContact(it) }
+    }
+
+    private fun deliverContact(session: Session) {
+        val link = contactLink ?: return
+        if (state.admitted !== session || !session.expires.isAfter(Instant.now())) return
+        contactLink = null
+        if (!link.startsWith("innercircle://" + session.origin.removePrefix("https://") + "/contact/")) return
+        if (conversation == null) openConversation(session, null)
+        conversation?.offerContact(link)
+    }
+
     private fun openAlert(intent: Intent) {
         if (intent.action != NotificationService.OPEN_CHAT) return
         val current = state.session ?: return
@@ -363,6 +381,7 @@ class MainActivity : Activity() {
 
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
+        receiveContact(intent)
         openAlert(intent)
     }
 
@@ -402,6 +421,7 @@ class MainActivity : Activity() {
         applyInnerWindowInsets()
         state.changed = ::render
         render()
+        receiveContact(intent)
         openAlert(intent)
     }
 
@@ -670,7 +690,8 @@ class MainActivity : Activity() {
                 return
             }
             resumeAlerts(current)
-            renderSection(current)
+            deliverContact(current)
+            if (conversation == null) renderSection(current)
             return
         }
         action(R.string.language) { language() }

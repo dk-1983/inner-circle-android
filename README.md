@@ -1,5 +1,7 @@
 <p align="center"><img src="pictures/inner-circle-android.png" alt="Inner Circle for Android by 4vrs — chat and calls on your own server" width="100%"></p>
 
+**Contact links.** Open a public `?contact=login` link and choose Open in Inner. Sign in to the matching server and confirm the login. The `innercircle://host/contact/login` handler never changes your server or accepts keys. If unavailable, continue in the browser or paste the link in Inner search. The scanner beside search also accepts profile QR codes. These actions require the updated server web client.
+
 # Background delivery (2026.12.15)
 
 Inner Push first reads current events over HTTPS, then upgrades to a WebSocket. A missing heartbeat or unavailable upgrade falls back to HTTPS long polling. The notification settings show the current transport and missing session recovery. A per-session acknowledgement suppresses a queued Firebase fallback. Message delivery is confirmed separately after ciphertext fetch.

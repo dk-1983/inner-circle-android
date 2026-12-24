@@ -28,6 +28,9 @@ internal fun mediaPermissions(resources: Array<out String>): List<String> = reso
     }
 }.distinct()
 
+internal fun isContactLink(link: String): Boolean =
+    link.length <= 350 && Regex("innercircle://[a-z0-9.-]+(:[0-9]{1,5})?/contact/[a-z0-9][a-z0-9_.-]{2,31}").matches(link)
+
 /** Uses the selected server's web client for device keys and encrypted conversations. */
 @SuppressLint("SetJavaScriptEnabled")
 internal class ConversationView(
@@ -203,6 +206,22 @@ internal class ConversationView(
         if (!awaitingAndroid && mediaQueue.isNotEmpty()) handleMedia(mediaQueue.removeFirst())
     }
 
+    private var pendingContact: String? = null
+
+    fun offerContact(link: String) {
+        if (sessionToken == null || !isContactLink(link)) return
+        pendingContact = link
+        deliverContact()
+    }
+
+    private fun deliverContact() {
+        val link = pendingContact ?: return
+        if (url != "$sessionOrigin/") return
+        evaluateJavascript("window.innerContactLink?.(" + org.json.JSONObject.quote(link) + ")") {
+            if (it == "true" && pendingContact == link) pendingContact = null
+        }
+    }
+
     init {
         val origin = sessionOrigin
         val id = requestedChat?.let { UUID.fromString(it).toString() }
@@ -320,6 +339,7 @@ internal class ConversationView(
             }
 
             override fun onPageFinished(view: WebView, url: String) {
+                deliverContact()
                 publishAlerts()
                 if (opened || id == null || url != "$origin/") return
                 // The bootstrap and the real page share a base URL; only the real page has this list.
