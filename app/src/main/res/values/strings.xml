@@ -117,4 +117,7 @@
     <string name="call_bluetooth">Bluetooth</string>
     <string name="call_system">System audio</string>
     <string name="call_route_error">Cannot switch audio. Check the device and try again.</string>
+    <string name="otp_label">Authenticator or recovery code</string>
+    <string name="otp_required">Enter a code to sign in. Cancel to return to your password.</string>
+    <string name="otp_invalid">Invalid or used code. Try a new code.</string>
 </resources>

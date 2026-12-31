@@ -99,6 +99,16 @@ class InnerServerTest {
         assertFalse(login.has("code"))
     }
 
+    @Test fun sendsSecondStepOnlyOnRequest() {
+        val response = Response(java.net.URL("https://inner.example"), 201,
+            """{"token":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","expiresAt":"2099-12-11T12:00:00Z"}""")
+        InnerServer { response }.signIn("inner.example", "user", "example", otp = "012345")
+        assertEquals("012345", JSONObject(response.sent.toString("UTF-8")).getString("otp"))
+        assertEquals(R.string.otp_required, Feedback.failure(403, false, "auth.otp_required"))
+        assertEquals(R.string.otp_invalid, Feedback.failure(403, false, "auth.otp_invalid"))
+        assertEquals(R.string.origin_error, Feedback.failure(403, false))
+    }
+
     @Test fun exchangesPasswordThenRevokesOnlyThatSession() {
         val token = "a".repeat(64)
         val requests = mutableListOf<Response>()
@@ -119,6 +129,7 @@ class InnerServerTest {
         val body = JSONObject(signIn.sent.toString("UTF-8"))
         assertEquals("test", body.getString("login"))
         assertEquals(password, body.getString("password"))
+        assertFalse(body.has("otp"))
         api.signOut(session)
         val logout = requests.last()
         assertEquals("DELETE", logout.requestMethod)

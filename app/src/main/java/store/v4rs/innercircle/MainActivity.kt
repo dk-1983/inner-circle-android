@@ -122,7 +122,23 @@ private class LoginState(private val store: SessionStore) {
         }
     }
 
-    fun request(action: () -> Session?) {
+    // Only kept in RAM until the second step finishes or times out.
+    var pending: ((String) -> Session)? = null
+        private set
+    private val timeout = Runnable {
+        if (!busy && pending != null) {
+            cancelOTP()
+            changed?.invoke()
+        }
+    }
+
+    fun cancelOTP() {
+        handler.removeCallbacks(timeout)
+        pending = null
+        message = 0
+    }
+
+    fun request(retry: ((String) -> Session)? = null, action: () -> Session?) {
         if (busy) return
         busy = true
         message = 0
@@ -141,13 +157,18 @@ private class LoginState(private val store: SessionStore) {
                 } else store.clear()
                 0
             } catch (e: HttpFailure) {
-                Feedback.failure(e.status, setup)
+                Feedback.failure(e.status, setup, e.feedback)
             } catch (_: IOException) {
                 R.string.network
             } catch (_: Exception) {
                 R.string.failed
             }
             handler.post {
+                cancelOTP()
+                if (error == R.string.otp_required || error == R.string.otp_invalid) {
+                    pending = retry
+                    handler.postDelayed(timeout, 120_000L)
+                }
                 if (error == 0) {
                     session = result
                     admitted = null
@@ -701,6 +722,22 @@ class MainActivity : Activity() {
             address = field(R.string.server, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI, state.address)
             address.hint = "https://…"
             login = field(R.string.login, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS, state.login)
+            val retry = state.pending
+            if (retry != null) {
+                address.isEnabled = false
+                login.isEnabled = false
+                val otp = field(R.string.otp_label, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, "")
+                feedback(if (state.busy) R.string.busy else state.message)
+                action(R.string.sign_in) {
+                    val value = otp.text.toString().trim()
+                    otp.text.clear()
+                    if (value.isBlank()) otp.error = getString(R.string.required)
+                    else state.request(retry) { retry(value) }
+                }
+                action(android.R.string.cancel) { state.cancelOTP(); render() }
+                if (!state.busy) otp.requestFocus()
+                return
+            }
             val password = field(R.string.password, InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD, "")
             val secretType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
             val confirmation = if (state.setup) field(R.string.confirm_password, secretType, "") else null
@@ -757,7 +794,10 @@ class MainActivity : Activity() {
                     state.login = user
                     password.text.clear()
                     val remember = state.remember
-                    state.request {
+                    val second: ((String) -> Session)? = if (code == null) {
+                        { otp -> api.signIn(origin, user, secret, remember, otp) }
+                    } else null
+                    state.request(second) {
                         if (code == null) api.signIn(origin, user, secret, remember)
                         else {
                             api.setup(origin, user, secret, code)

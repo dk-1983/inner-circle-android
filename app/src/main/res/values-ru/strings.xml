@@ -116,4 +116,7 @@
     <string name="call_bluetooth">Bluetooth</string>
     <string name="call_system">Системный звук</string>
     <string name="call_route_error">Не удалось переключить звук. Проверьте устройство и повторите выбор.</string>
+    <string name="otp_label">Код из приложения или резервный код</string>
+    <string name="otp_required">Введите код для входа. Отмена вернёт к вводу пароля.</string>
+    <string name="otp_invalid">Код неверный или уже использован. Введите новый код.</string>
 </resources>

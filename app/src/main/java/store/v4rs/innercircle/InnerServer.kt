@@ -8,7 +8,7 @@ import java.net.URL
 import java.time.Instant
 import java.util.Locale
 
-internal class HttpFailure(val status: Int) : IOException()
+internal class HttpFailure(val status: Int, val feedback: String? = null) : IOException()
 internal class Session(val origin: String, val login: String, val token: String, val expires: Instant)
 
 internal fun serverOrigin(input: String): String {
@@ -60,10 +60,11 @@ internal class InnerServer(
     }
 
     private fun sendCredentials(http: HttpURLConnection, login: String, password: String,
-                                remember: Boolean = false, code: String? = null) {
+                                remember: Boolean = false, code: String? = null, otp: String? = null) {
         http.doOutput = true
         http.setRequestProperty("Content-Type", "application/json")
         val payload = JSONObject().put("login", login).put("password", password)
+        if (otp != null) payload.put("otp", otp)
         if (remember) payload.put("remember", true)
         if (code != null) payload.put("code", code)
         val body = payload.toString().toByteArray()
@@ -71,12 +72,12 @@ internal class InnerServer(
         http.outputStream.use { it.write(body) }
     }
 
-    fun signIn(address: String, login: String, password: String, remember: Boolean = false): Session {
+    fun signIn(address: String, login: String, password: String, remember: Boolean = false, otp: String? = null): Session {
         val origin = serverOrigin(address)
         val http = connection(origin, "/api/v1/users/sign-in", "POST")
         try {
-            sendCredentials(http, login, password, remember)
-            if (http.responseCode != 201) throw HttpFailure(http.responseCode)
+            sendCredentials(http, login, password, remember, otp = otp)
+            if (http.responseCode != 201) throw HttpFailure(http.responseCode, http.getHeaderField("Inner-Feedback"))
             val bytes = ByteArray(4097)
             var size = 0
             http.inputStream.use { stream ->

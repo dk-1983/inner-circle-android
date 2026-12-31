@@ -13,16 +13,20 @@ internal enum class Feedback(val color: Int) {
             R.string.expired, R.string.save_failed, R.string.rate, R.string.approval_required -> WARNING
             R.string.connecting, R.string.wake_direct, R.string.share_read, R.string.share_upload, R.string.share_confirm, R.string.share_loading,
             R.string.call_alert, R.string.video_incoming, R.string.call_connecting, R.string.call_ending,
-            R.string.busy, R.string.loading, R.string.password_rules, R.string.alert_hint,
+            R.string.otp_required, R.string.busy, R.string.loading, R.string.password_rules, R.string.alert_hint,
             R.string.empty_calls, R.string.empty_devices, R.string.empty_chats -> INFO
             else -> ERROR
         }
 
-        fun failure(status: Int, setup: Boolean) = when (status) {
+        fun failure(status: Int, setup: Boolean, code: String? = null) = when (status) {
             400 -> R.string.format_error
             401 -> if (setup) R.string.invalid_invitation else R.string.invalid
             409 -> R.string.already_setup
-            403 -> R.string.origin_error
+            403 -> when (if (setup) null else code) {
+                "auth.otp_required" -> R.string.otp_required
+                "auth.otp_invalid" -> R.string.otp_invalid
+                else -> R.string.origin_error
+            }
             429 -> R.string.rate
             else -> R.string.failed
         }
